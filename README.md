@@ -1,3 +1,2 @@
 # RUA
-
-RUA is a terminal assistant using NVIDIA's OpenAI-compatible API.
+RUA is a personal AI assistant under active development.
