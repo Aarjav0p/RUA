@@ -68,10 +68,17 @@ class MemoryStore:
                     id INTEGER PRIMARY KEY,
                     role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
                     content TEXT NOT NULL,
+                    thinking TEXT,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
                 """
             )
+            columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(messages)").fetchall()
+            }
+            if "thinking" not in columns:
+                connection.execute("ALTER TABLE messages ADD COLUMN thinking TEXT")
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS memory_facts (
@@ -86,12 +93,16 @@ class MemoryStore:
                 f"CREATE VIRTUAL TABLE IF NOT EXISTS memory_vectors USING vec0(embedding float[{self.embedding_dimensions}])"
             )
 
-    def add_message(self, role: str, content: str) -> int:
+    def add_message(
+        self, role: str, content: str, *, thinking: str | None = None
+    ) -> int:
         if role not in {"user", "assistant"}:
             raise ValueError("role must be 'user' or 'assistant'")
+        normalized_thinking = thinking.strip() if thinking and thinking.strip() else None
         with self._session() as connection:
             cursor = connection.execute(
-                "INSERT INTO messages (role, content) VALUES (?, ?)", (role, content)
+                "INSERT INTO messages (role, content, thinking) VALUES (?, ?, ?)",
+                (role, content, normalized_thinking),
             )
             return int(cursor.lastrowid)
 

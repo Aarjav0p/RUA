@@ -5,3 +5,9 @@ memory/*.db
 memory/*.db-shm
 memory/*.db-wal
 test.py
+.venv/
+UI/node_modules/
+UI/dist/
+*.tsbuildinfo
+.impeccable/review/
+.impeccable/

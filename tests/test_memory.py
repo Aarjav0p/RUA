@@ -44,6 +44,39 @@ class MemoryStoreTests(unittest.TestCase):
 
         self.assertEqual([fact.fact for fact in facts], ["User likes coffee."])
 
+    def test_stores_thinking_and_migrates_legacy_messages_table(self) -> None:
+        message_id = self.store.add_message(
+            "assistant", "Final answer.", thinking="Step-by-step reasoning."
+        )
+        with self.store._session() as connection:
+            row = connection.execute(
+                "SELECT content, thinking FROM messages WHERE id = ?", (message_id,)
+            ).fetchone()
+        self.assertEqual(row["content"], "Final answer.")
+        self.assertEqual(row["thinking"], "Step-by-step reasoning.")
+
+        import sqlite3
+
+        legacy_path = Path(self.temp_directory.name) / "legacy.db"
+        conn = sqlite3.connect(legacy_path)
+        conn.execute(
+            "CREATE TABLE messages (id INTEGER PRIMARY KEY, role TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+        )
+        conn.execute("INSERT INTO messages (role, content) VALUES ('assistant', 'Old reply')")
+        conn.commit()
+        conn.close()
+
+        migrated = MemoryStore(legacy_path, embedding_dimensions=3)
+        with migrated._session() as connection:
+            cols = {
+                r["name"]
+                for r in connection.execute("PRAGMA table_info(messages)").fetchall()
+            }
+            self.assertIn("thinking", cols)
+            old_row = connection.execute("SELECT content, thinking FROM messages").fetchone()
+        self.assertEqual(old_row["content"], "Old reply")
+        self.assertIsNone(old_row["thinking"])
+
 
 if __name__ == "__main__":
     unittest.main()

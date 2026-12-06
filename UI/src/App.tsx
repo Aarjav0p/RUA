@@ -1,0 +1,410 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import {
+  AmbientBackdrop,
+  type AmbientEventKind,
+  type AmbientPhase,
+  type AmbientPulseEvent,
+} from "@/components/AmbientBackdrop";
+import { ChatMessageList } from "@/components/ChatMessageList";
+import { Composer } from "@/components/Composer";
+import { HeaderBar } from "@/components/HeaderBar";
+import { MemoryDrawer } from "@/components/MemoryDrawer";
+import { useAmbientMotion } from "@/hooks/useAmbientMotion";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { useTheme } from "@/hooks/useTheme";
+import {
+  fetchHealth,
+  fetchMemory,
+  fetchMessages,
+  streamMessage,
+} from "@/lib/api";
+import type { ChatMessage, MemorySnapshot, ServerHealth } from "@/types";
+
+export function App() {
+  const { scheme, toggleTheme } = useTheme();
+  const { ambientEnabled, toggleAmbientMotion, isPageVisible } =
+    useAmbientMotion();
+  const isDesktop = useIsDesktop();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [isThinking, setIsThinking] = useState(false);
+  const [showThoughts, setShowThoughts] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [memory, setMemory] = useState<MemorySnapshot | null>(null);
+  const [isLoadingMemory, setIsLoadingMemory] = useState(false);
+  const [health, setHealth] = useState<ServerHealth | null>(null);
+  const [isSendingBeat, setIsSendingBeat] = useState(false);
+  const [ambientPulse, setAmbientPulse] = useState<AmbientPulseEvent | null>(
+    null
+  );
+  const pulseSeqRef = useRef(0);
+  const refreshTimerRef = useRef<number | null>(null);
+  const sendingTimerRef = useRef<number | null>(null);
+
+  const triggerAmbientPulse = useCallback((...kinds: AmbientEventKind[]) => {
+    pulseSeqRef.current += 1;
+    setAmbientPulse({ kinds, seq: pulseSeqRef.current });
+  }, []);
+
+  const loadMemory = useCallback(
+    async (options?: {
+      query?: string;
+      includeRetrieval?: boolean;
+      pulseOnLoad?: boolean;
+    }) => {
+      setIsLoadingMemory(true);
+      try {
+        const snapshot = await fetchMemory(options);
+        setMemory(snapshot);
+        if (options?.pulseOnLoad) {
+          triggerAmbientPulse("memory");
+        }
+      } catch {
+        // Keep last known memory snapshot if server is offline.
+      } finally {
+        setIsLoadingMemory(false);
+      }
+    },
+    [triggerAmbientPulse]
+  );
+
+  useEffect(() => {
+    let active = true;
+
+    async function bootstrap() {
+      try {
+        const [healthData, historyMessages, memoryData] = await Promise.all([
+          fetchHealth(),
+          fetchMessages(),
+          fetchMemory(),
+        ]);
+        if (!active) return;
+        setHealth(healthData);
+        setMessages(historyMessages);
+        setMemory(memoryData);
+      } catch {
+        if (!active) return;
+        setHealth((prev) =>
+          prev
+            ? { ...prev, status: "offline" }
+            : {
+                status: "offline",
+                model: "unavailable",
+                embedding_model: "unavailable",
+                api_key_configured: false,
+                message_count: 0,
+                fact_count: 0,
+              }
+        );
+      } finally {
+        if (active) {
+          setIsLoadingHistory(false);
+        }
+      }
+    }
+
+    bootstrap();
+    return () => {
+      active = false;
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+      }
+      if (sendingTimerRef.current !== null) {
+        window.clearTimeout(sendingTimerRef.current);
+      }
+    };
+  }, []);
+
+  const submitPrompt = useCallback(
+    async (rawText: string) => {
+      const prompt = rawText.trim();
+      if (!prompt || isThinking || health?.status === "offline") {
+        return;
+      }
+
+      const now = Date.now();
+      const userMessage: ChatMessage = {
+        id: `local-user-${now}`,
+        role: "user",
+        content: prompt,
+      };
+      const assistantId = `local-assistant-${now}`;
+      const assistantPlaceholder: ChatMessage = {
+        id: assistantId,
+        role: "assistant",
+        content: "",
+        thinking: "",
+        isStreaming: true,
+        isThinkingStreaming: true,
+      };
+
+      setMessages((prev) => [...prev, userMessage, assistantPlaceholder]);
+      setInput("");
+      setIsThinking(true);
+      if (sendingTimerRef.current !== null) {
+        window.clearTimeout(sendingTimerRef.current);
+      }
+      setIsSendingBeat(true);
+      sendingTimerRef.current = window.setTimeout(() => {
+        setIsSendingBeat(false);
+      }, 380);
+      triggerAmbientPulse("send");
+
+      let thinkingStartedAt: number | null = null;
+      let thinkingFinishedAt: number | null = null;
+      let replyStarted = false;
+
+      try {
+        await streamMessage(prompt, {
+          onThinkingDelta: (delta) => {
+            if (thinkingStartedAt === null) {
+              thinkingStartedAt = performance.now();
+            }
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === assistantId
+                  ? {
+                      ...msg,
+                      thinking: `${msg.thinking ?? ""}${delta}`,
+                      isThinkingStreaming: true,
+                    }
+                  : msg
+              )
+            );
+          },
+          onContentDelta: (delta) => {
+            if (!replyStarted && delta.length > 0) {
+              replyStarted = true;
+              if (sendingTimerRef.current !== null) {
+                window.clearTimeout(sendingTimerRef.current);
+              }
+              setIsSendingBeat(false);
+              triggerAmbientPulse("reply_start");
+            }
+            if (thinkingStartedAt !== null && thinkingFinishedAt === null) {
+              thinkingFinishedAt = performance.now();
+            }
+            const durationMs =
+              thinkingStartedAt !== null && thinkingFinishedAt !== null
+                ? thinkingFinishedAt - thinkingStartedAt
+                : undefined;
+
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === assistantId
+                  ? {
+                      ...msg,
+                      content: `${msg.content}${delta}`,
+                      isThinkingStreaming: false,
+                      thinkingDurationMs: msg.thinkingDurationMs ?? durationMs,
+                    }
+                  : msg
+              )
+            );
+          },
+          onDone: (result) => {
+            if (thinkingStartedAt !== null && thinkingFinishedAt === null) {
+              thinkingFinishedAt = performance.now();
+            }
+            const durationMs =
+              thinkingStartedAt !== null && thinkingFinishedAt !== null
+                ? thinkingFinishedAt - thinkingStartedAt
+                : undefined;
+
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === assistantId
+                  ? {
+                      ...msg,
+                      content: result.reply,
+                      thinking: result.thinking ?? msg.thinking ?? null,
+                      isStreaming: false,
+                      isThinkingStreaming: false,
+                      thinkingDurationMs: msg.thinkingDurationMs ?? durationMs,
+                    }
+                  : msg
+              )
+            );
+
+            if (sendingTimerRef.current !== null) {
+              window.clearTimeout(sendingTimerRef.current);
+            }
+            setIsSendingBeat(false);
+
+            if (result.retrieved_facts.length > 0) {
+              triggerAmbientPulse("reply_done", "memory");
+            } else {
+              triggerAmbientPulse("reply_done");
+            }
+
+            setMemory((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    retrieved_facts: result.retrieved_facts,
+                    query: prompt,
+                  }
+                : prev
+            );
+
+            if (refreshTimerRef.current !== null) {
+              window.clearTimeout(refreshTimerRef.current);
+            }
+            refreshTimerRef.current = window.setTimeout(() => {
+              loadMemory({ includeRetrieval: false, pulseOnLoad: true });
+            }, 1800);
+          },
+          onError: (errorMessage) => {
+            if (sendingTimerRef.current !== null) {
+              window.clearTimeout(sendingTimerRef.current);
+            }
+            setIsSendingBeat(false);
+            triggerAmbientPulse("error");
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === assistantId
+                  ? {
+                      ...msg,
+                      content: errorMessage,
+                      thinking: null,
+                      isStreaming: false,
+                      isThinkingStreaming: false,
+                      isError: true,
+                    }
+                  : msg
+              )
+            );
+          },
+        });
+      } catch (err) {
+        triggerAmbientPulse("error");
+        const errorText =
+          err instanceof Error ? err.message : "Failed to reach RUA server.";
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantId
+              ? {
+                  ...msg,
+                  content: errorText,
+                  thinking: null,
+                  isStreaming: false,
+                  isThinkingStreaming: false,
+                  isError: true,
+                }
+              : msg
+          )
+        );
+      } finally {
+        setIsThinking(false);
+      }
+    },
+    [health?.status, isThinking, loadMemory, triggerAmbientPulse]
+  );
+
+  function handleToggleTheme() {
+    toggleTheme();
+    triggerAmbientPulse("theme");
+  }
+
+  function handleToggleDrawer() {
+    const next = !drawerOpen;
+    setDrawerOpen(next);
+    if (next) {
+      triggerAmbientPulse("memory");
+      loadMemory({ includeRetrieval: true });
+    }
+  }
+
+  const serverStatus = health?.status ?? "online";
+  const factCount = memory?.facts.length ?? health?.fact_count ?? 0;
+  const mobileModalOpen = drawerOpen && !isDesktop;
+  const latestMessage = messages[messages.length - 1];
+  const ambientPhase: AmbientPhase =
+    serverStatus === "offline"
+      ? "offline"
+      : isSendingBeat
+        ? "sending"
+        : isThinking
+          ? latestMessage &&
+            latestMessage.role === "assistant" &&
+            latestMessage.content.length > 0
+            ? "replying"
+            : "thinking"
+          : "idle";
+
+  return (
+    <div className="relative isolate flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+      <AmbientBackdrop
+        phase={ambientPhase}
+        pulse={ambientPulse}
+        drawerOpen={drawerOpen}
+        ambientEnabled={ambientEnabled && isPageVisible}
+      />
+
+      <a
+        href="#main-chat"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground"
+      >
+        Skip to chat
+      </a>
+
+      <div
+        className="relative z-10 shrink-0"
+        inert={mobileModalOpen || undefined}
+      >
+        <HeaderBar
+          status={serverStatus}
+          isThinking={isThinking}
+          scheme={scheme}
+          onToggleTheme={handleToggleTheme}
+          ambientEnabled={ambientEnabled}
+          onToggleAmbient={toggleAmbientMotion}
+          showThoughts={showThoughts}
+          onToggleThoughts={() => setShowThoughts((prev) => !prev)}
+          drawerOpen={drawerOpen}
+          onToggleDrawer={handleToggleDrawer}
+          factCount={factCount}
+        />
+      </div>
+
+      <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
+        <main
+          id="main-chat"
+          inert={mobileModalOpen || undefined}
+          className="flex min-w-0 flex-1 flex-col"
+        >
+          <ChatMessageList
+            messages={messages}
+            isLoadingHistory={isLoadingHistory}
+            isThinking={isThinking}
+            showThoughts={showThoughts}
+            onQuickPrompt={(prompt) => submitPrompt(prompt)}
+          />
+
+          <Composer
+            value={input}
+            onChange={setInput}
+            onSend={() => submitPrompt(input)}
+            disabled={isThinking}
+            isOffline={serverStatus === "offline"}
+          />
+        </main>
+
+        <MemoryDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          memory={memory}
+          health={health}
+          isLoading={isLoadingMemory}
+          onRefresh={(query) =>
+            loadMemory({ query, includeRetrieval: true, pulseOnLoad: true })
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+export default App;

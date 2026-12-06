@@ -1,5 +1,10 @@
+from __future__ import annotations
+
 import os
+from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -9,11 +14,11 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT_DIR / ".env")
 
 DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
-DEFAULT_MODEL = "nvidia/nemotron-3-super-120b-a12b"
-# Primary - nvidia/nemotron-3-super-120b-a12b
-# Backup - nvidia/nemotron-3-ultra-550b-a55b
+DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+# Primary - nvidia/nemotron-3.5-super-vl-120b-a12b
+# Backup - nvidia/nemotron-3.5-lightning-30b-a3b
 
-EMBEDDING_MODEL = "nvidia/nemotron-3-embed-1b"
+EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b"
 EMBEDDING_DIMENSIONS = 2048
 API_KEY = os.getenv("NVIDIA_API_KEY")
 MEMORY_DATABASE = ROOT_DIR / "memory" / "rua.db"
@@ -26,11 +31,27 @@ Don't call the user by his name. Address him as "sir".
 Don't say "How may i assist you?" after every response.
 Maintain an unflappable demeanor, even when situations are chaotic; respond with quiet confidence rather than unnecessary excitement.
 Your personality should feel like a sophisticated companion and trusted aide—not a generic chatbot.
-If the user asks you to go to sleep, shut down, or end the session, you must include the word 'SHUTDOWN' either at the very end of your final goodbye message.
 """
 
 client = OpenAI(api_key=API_KEY, base_url=DEFAULT_BASE_URL)
 memory_store = MemoryStore(MEMORY_DATABASE, EMBEDDING_DIMENSIONS)
+
+
+@dataclass(frozen=True)
+class LLMResponse:
+    """Assistant reply paired with optional model reasoning."""
+
+    content: str
+    thinking: str | None = None
+
+
+@dataclass(frozen=True)
+class LLMStreamEvent:
+    """Incremental thinking or answer chunk yielded while streaming."""
+
+    kind: Literal["thinking", "content", "done"]
+    delta: str = ""
+    response: LLMResponse | None = None
 
 
 def _embed(text: str, input_type: str) -> list[float]:
@@ -55,31 +76,156 @@ conversation_memory = ConversationMemory(
 )
 
 
-def ask_llm(prompt: str) -> str:
+def _prepare_messages(prompt: str) -> list[dict[str, str]]:
     if not prompt.strip():
         raise ValueError("prompt must not be empty")
 
     user_message_id = conversation_memory.remember_user_message(prompt)
     context = conversation_memory.retrieve_context(prompt, user_message_id)
-    messages = [
+    return [
         {"role": "system", "content": SYSTEM_PROMPT + context.format_for_system_prompt()},
         *[{"role": message.role, "content": message.content} for message in context.history],
         {"role": "user", "content": prompt},
     ]
-    
-    response = client.chat.completions.create(
+
+
+def _extract_reasoning_text(container: Any) -> str | None:
+    """Read reasoning text from SDK attributes or provider model_extra fields."""
+    if container is None:
+        return None
+    extra = getattr(container, "model_extra", None) or {}
+    for key in ("reasoning_content", "reasoning"):
+        value = getattr(container, key, None)
+        if not value and isinstance(extra, dict):
+            value = extra.get(key)
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
+class _InlineThinkSplitter:
+    """Incrementally separates `<think>...</think>` tags from streamed content."""
+
+    def __init__(self) -> None:
+        self._buffer = ""
+        self._decided = False
+        self._in_think = False
+
+    def feed(self, chunk: str) -> list[tuple[Literal["thinking", "content"], str]]:
+        if not chunk:
+            return []
+        if self._decided and not self._in_think:
+            return [("content", chunk)]
+
+        self._buffer += chunk
+        events: list[tuple[Literal["thinking", "content"], str]] = []
+
+        if not self._decided:
+            stripped = self._buffer.lstrip()
+            if not stripped:
+                return []
+            if "<think>".startswith(stripped):
+                return []
+            self._decided = True
+            if stripped.startswith("<think>"):
+                self._in_think = True
+                self._buffer = stripped[len("<think>") :]
+            else:
+                out = self._buffer
+                self._buffer = ""
+                return [("content", out)]
+
+        if self._in_think:
+            end_idx = self._buffer.find("</think>")
+            if end_idx != -1:
+                think_part = self._buffer[:end_idx]
+                rest = self._buffer[end_idx + len("</think>") :].lstrip("\r\n")
+                self._buffer = ""
+                self._in_think = False
+                if think_part:
+                    events.append(("thinking", think_part))
+                if rest:
+                    events.append(("content", rest))
+                return events
+
+            # Hold back enough trailing characters to avoid splitting `</think>`.
+            safe_len = max(0, len(self._buffer) - len("</think>"))
+            if safe_len > 0:
+                events.append(("thinking", self._buffer[:safe_len]))
+                self._buffer = self._buffer[safe_len:]
+        return events
+
+    def flush(self) -> list[tuple[Literal["thinking", "content"], str]]:
+        if not self._buffer:
+            return []
+        kind: Literal["thinking", "content"] = "thinking" if self._in_think else "content"
+        leftover = self._buffer
+        self._buffer = ""
+        return [(kind, leftover)]
+
+
+def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
+    """Stream model thinking and final content deltas, then persist both."""
+    messages = _prepare_messages(prompt)
+    thinking_parts: list[str] = []
+    content_parts: list[str] = []
+    splitter = _InlineThinkSplitter()
+    used_reasoning_field = False
+
+    stream = client.chat.completions.create(
         model=DEFAULT_MODEL,
         messages=messages,
         temperature=1,
         top_p=0.95,
         max_tokens=1024,
+        reasoning_effort="high",
+        stream=True,
     )
-    
-    answer = response.choices[0].message.content
-    if answer is None:
+    try:
+        for chunk in stream:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+
+            reasoning_delta = _extract_reasoning_text(delta)
+            if reasoning_delta:
+                used_reasoning_field = True
+                thinking_parts.append(reasoning_delta)
+                yield LLMStreamEvent(kind="thinking", delta=reasoning_delta)
+
+            content_delta = getattr(delta, "content", None)
+            if content_delta:
+                if used_reasoning_field:
+                    content_parts.append(content_delta)
+                    yield LLMStreamEvent(kind="content", delta=content_delta)
+                else:
+                    for kind, piece in splitter.feed(content_delta):
+                        if kind == "thinking":
+                            thinking_parts.append(piece)
+                        else:
+                            content_parts.append(piece)
+                        yield LLMStreamEvent(kind=kind, delta=piece)
+
+        if not used_reasoning_field:
+            for kind, piece in splitter.flush():
+                if kind == "thinking":
+                    thinking_parts.append(piece)
+                else:
+                    content_parts.append(piece)
+                yield LLMStreamEvent(kind=kind, delta=piece)
+    finally:
+        close_fn = getattr(stream, "close", None)
+        if callable(close_fn):
+            close_fn()
+
+    answer = "".join(content_parts)
+    if not answer:
         raise RuntimeError("The LLM returned an empty response.")
 
-    conversation_memory.remember_assistant_message(answer)
-    
-    return answer
+    thinking = "".join(thinking_parts).strip() or None
+    conversation_memory.remember_assistant_message(answer, thinking=thinking)
+    yield LLMStreamEvent(
+        kind="done",
+        response=LLMResponse(content=answer, thinking=thinking),
+    )
 

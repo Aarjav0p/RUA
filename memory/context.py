@@ -66,8 +66,10 @@ class ConversationMemory:
         self._extractor.submit(self._extract_and_store_facts, message, message_id)
         return message_id
 
-    def remember_assistant_message(self, message: str) -> int:
-        return self.store.add_message("assistant", message)
+    def remember_assistant_message(
+        self, message: str, *, thinking: str | None = None
+    ) -> int:
+        return self.store.add_message("assistant", message, thinking=thinking)
 
     def retrieve_context(self, prompt: str, user_message_id: int) -> RetrievedContext:
         history = self.store.recent_messages(limit=6, exclude_id=user_message_id)
