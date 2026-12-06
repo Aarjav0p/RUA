@@ -9,5 +9,7 @@ test.py
 UI/node_modules/
 UI/dist/
 *.tsbuildinfo
-.impeccable/review/
+.superpowers/
+.impeccable/
+docs/
 .impeccable/
