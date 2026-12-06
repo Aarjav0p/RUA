@@ -77,6 +77,47 @@ class MemoryStoreTests(unittest.TestCase):
         self.assertEqual(old_row["content"], "Old reply")
         self.assertIsNone(old_row["thinking"])
 
+    def test_list_messages_returns_newest_window_chronologically(self) -> None:
+        self.store.add_message("user", "one")
+        second = self.store.add_message("assistant", "two", thinking="why")
+        self.store.add_message("user", "three")
+
+        rows = self.store.list_messages(limit=2)
+
+        self.assertEqual([row["content"] for row in rows], ["two", "three"])
+        self.assertEqual(rows[0]["id"], second)
+        self.assertEqual(rows[0]["thinking"], "why")
+        self.assertIsInstance(rows[0]["created_at"], str)
+        self.assertEqual(
+            set(rows[0]), {"id", "role", "content", "thinking", "created_at"}
+        )
+
+    def test_list_facts_returns_newest_first(self) -> None:
+        message_id = self.store.add_message("user", "facts")
+        self.store.add_fact("Likes tea.", [1, 0, 0], message_id)
+        self.store.add_fact("Likes coffee.", [0, 1, 0], message_id)
+
+        rows = self.store.list_facts(limit=1)
+
+        self.assertEqual([row["fact"] for row in rows], ["Likes coffee."])
+        self.assertEqual(
+            set(rows[0]), {"id", "fact", "source_message_id", "created_at"}
+        )
+
+    def test_latest_user_message_ignores_assistant_rows(self) -> None:
+        user_id = self.store.add_message("user", "hello")
+        self.store.add_message("assistant", "hi sir")
+
+        self.assertEqual(self.store.latest_user_message(), (user_id, "hello"))
+
+    def test_counts_reports_messages_and_facts(self) -> None:
+        message_id = self.store.add_message("user", "hello")
+        self.store.add_fact("Likes tea.", [1, 0, 0], message_id)
+
+        self.assertEqual(
+            self.store.counts(), {"message_count": 1, "fact_count": 1}
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

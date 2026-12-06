@@ -2,7 +2,8 @@
 
 RUA is a local, always-on personal AI assistant with a composed, JARVIS-like presence.
 It chats through a terminal CLI or a self-contained web UI, streams its reasoning while
-it thinks, and remembers durable facts across sessions in a local SQLite database.
+it thinks, and remembers durable facts across sessions in a local SQLite database
+(or a self-hosted Postgres + pgvector instance via `RUA_DATABASE_URL`).
 
 It runs entirely on your machine. The only remote calls are to the NVIDIA NIM API for
 chat and embeddings.
@@ -12,7 +13,7 @@ chat and embeddings.
 | Path | Responsibility |
 |---|---|
 | `core/llm.py` | NVIDIA NIM chat + embedding calls, streaming, thinking extraction, memory wiring |
-| `memory/store.py` | SQLite + `sqlite-vec` storage for messages, facts, and 2048-dim vectors |
+| `memory/store.py`, `memory/postgres_store.py` | `MemoryBackend` implementations: SQLite + `sqlite-vec` (default) and Postgres + pgvector |
 | `memory/context.py` | 6-message episodic window, top-3 semantic facts, background fact extraction |
 | `main.py` | Terminal CLI with live `[Thinking]` and `RUA:` output |
 | `UI/` | React + TypeScript + Vite + Tailwind + shadcn/ui front end |
@@ -41,6 +42,8 @@ Create `.env` at the repo root:
 NVIDIA_API_KEY=your-key-here
 # optional, defaults to the main chat model
 FACT_EXTRACTION_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b
+# optional, use Postgres + pgvector for memory instead of the local SQLite file
+RUA_DATABASE_URL=postgresql://user:password@localhost:5432/rua
 ```
 
 ## Run
@@ -84,6 +87,9 @@ The Vite dev server runs on `http://127.0.0.1:5173` and proxies `/api` to `:8000
 
 - Every user message and assistant reply is stored in `memory/rua.db`; reasoning is
   stored for display only and is never re-injected into the prompt.
+ - With `RUA_DATABASE_URL` set, the same messages and facts live in Postgres tables
+   (`messages`, `memory_facts` with a `vector` column) instead; the schema is created on
+   first use and both backends expose the identical read/write surface.
 - After a user message, a background worker asks the model for durable personal facts and
   embeds them with `nvidia/nemotron-3.5-embed-1b` (`2048` dimensions).
 - Before a reply, RUA loads the last 6 messages plus the 3 most similar stored facts and
