@@ -97,7 +97,7 @@ class ConversationMemory:
                     {"role": "user", "content": user_message},
                 ],
                 temperature=0,
-                max_tokens=300,
+                max_tokens=1024,
             )
             for fact in _parse_fact_list(completion.choices[0].message.content):
                 self.store.add_fact(fact, self._embed(fact, "passage"), message_id)
@@ -109,6 +109,7 @@ class ConversationMemory:
 def _parse_fact_list(content: str | None) -> list[str]:
     """Accept the extractor's JSON array, ignoring malformed model output."""
     if not content:
+        logging.warning("Fact extractor returned no content; skipping its output.")
         return []
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip(), flags=re.IGNORECASE)
     try:
