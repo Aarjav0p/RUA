@@ -8,11 +8,11 @@ Local web + terminal CLI.
 
 ## Stack
 
-React + TypeScript + Vite with Tailwind CSS and shadcn/ui (Radix UI primitives) inside `UI/`, paired with a Python Flask server (`UI/server.py`) serving APIs, SSE streams, and `UI/dist/` on `127.0.0.1:8000`. The shared Python core uses the NVIDIA NIM API through the `openai` client and stores memory in SQLite with `sqlite-vec`.
+React + TypeScript + Vite with Tailwind CSS and shadcn/ui (Radix UI primitives) inside `UI/`, paired with a Python Flask server (`UI/server.py`) serving APIs, SSE streams, and `UI/dist/` on `127.0.0.1:8000`. The shared Python core uses the NVIDIA NIM API through the `openai` client and stores memory in SQLite with `sqlite-vec` by default, or in Postgres + pgvector when `RUA_DATABASE_URL` is set.
 
 ## Users
 
-Single personal owner ("sir") on a local desktop, with occasional mobile browser access (`375px+`). One continuous conversation and memory history is shared between the CLI and the web UI through `memory/rua.db`.
+Single personal owner ("sir") on a local desktop, with occasional mobile browser access (`375px+`). One continuous conversation and memory history is shared between the CLI and the web UI through the memory store (`memory/rua.db` by default, or the Postgres backend when `RUA_DATABASE_URL` is set).
 
 ## Product Purpose
 
@@ -20,7 +20,7 @@ An always-on local personal aide: chat in real time from the terminal or browser
 
 ## Positioning
 
-A private, persistent personal aide backed by local SQLite episodic and semantic vector memory (`sqlite-vec`) and live reasoning streams (`core/llm.py`), avoiding generic multi-tenant chatbot chrome.
+A private, persistent personal aide backed by local episodic and semantic vector memory (SQLite + `sqlite-vec`, or Postgres + pgvector) and live reasoning streams (`core/llm.py`), avoiding generic multi-tenant chatbot chrome.
 
 ## Operating Context
 

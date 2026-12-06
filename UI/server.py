@@ -42,74 +42,20 @@ def _format_sse(event: str, payload: dict[str, Any]) -> str:
 
 def _read_messages(limit: int = 80) -> list[dict[str, Any]]:
     bounded_limit = max(1, min(limit, 200))
-    with memory_store._session() as connection:
-        rows = connection.execute(
-            """
-            SELECT id, role, content, thinking, created_at
-            FROM messages
-            ORDER BY id DESC
-            LIMIT ?
-            """,
-            (bounded_limit,),
-        ).fetchall()
-
-    return [
-        {
-            "id": int(row["id"]),
-            "role": row["role"],
-            "content": row["content"],
-            "thinking": row["thinking"],
-            "created_at": row["created_at"],
-        }
-        for row in reversed(rows)
-    ]
+    return memory_store.list_messages(bounded_limit)
 
 
 def _read_facts(limit: int = 100) -> list[dict[str, Any]]:
     bounded_limit = max(1, min(limit, 300))
-    with memory_store._session() as connection:
-        rows = connection.execute(
-            """
-            SELECT id, fact, source_message_id, created_at
-            FROM memory_facts
-            ORDER BY id DESC
-            LIMIT ?
-            """,
-            (bounded_limit,),
-        ).fetchall()
-
-    return [
-        {
-            "id": int(row["id"]),
-            "fact": row["fact"],
-            "source_message_id": row["source_message_id"],
-            "created_at": row["created_at"],
-        }
-        for row in rows
-    ]
+    return memory_store.list_facts(bounded_limit)
 
 
 def _read_counts() -> dict[str, int]:
-    with memory_store._session() as connection:
-        message_count = connection.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
-        fact_count = connection.execute("SELECT COUNT(*) FROM memory_facts").fetchone()[0]
-    return {"message_count": int(message_count), "fact_count": int(fact_count)}
+    return memory_store.counts()
 
 
 def _latest_user_message() -> tuple[int | None, str | None]:
-    with memory_store._session() as connection:
-        row = connection.execute(
-            """
-            SELECT id, content
-            FROM messages
-            WHERE role = 'user'
-            ORDER BY id DESC
-            LIMIT 1
-            """
-        ).fetchone()
-    if row is None:
-        return None, None
-    return int(row["id"]), str(row["content"])
+    return memory_store.latest_user_message()
 
 
 def _search_relevant_facts(
@@ -164,11 +110,17 @@ def create_app() -> Flask:
 
     @app.get("/api/health")
     def health() -> tuple[Response, int]:
-        counts = _read_counts()
+        try:
+            counts = _read_counts()
+            status = "online"
+        except Exception:
+            logging.exception("Memory store unreachable during health check")
+            counts = {"message_count": 0, "fact_count": 0}
+            status = "offline"
         return (
             jsonify(
                 {
-                    "status": "online",
+                    "status": status,
                     "model": DEFAULT_MODEL,
                     "embedding_model": EMBEDDING_MODEL,
                     "api_key_configured": bool(API_KEY),

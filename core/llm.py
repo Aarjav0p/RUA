@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from memory import ConversationMemory, MemoryStore
+from memory import ConversationMemory, MemoryBackend, MemoryStore, PostgresMemoryStore
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT_DIR / ".env")
@@ -34,7 +34,16 @@ Your personality should feel like a sophisticated companion and trusted aide—n
 """
 
 client = OpenAI(api_key=API_KEY, base_url=DEFAULT_BASE_URL)
-memory_store = MemoryStore(MEMORY_DATABASE, EMBEDDING_DIMENSIONS)
+
+
+def _build_memory_store() -> MemoryBackend:
+    dsn = os.getenv("RUA_DATABASE_URL")
+    if dsn:
+        return PostgresMemoryStore(dsn, EMBEDDING_DIMENSIONS)
+    return MemoryStore(MEMORY_DATABASE, EMBEDDING_DIMENSIONS)
+
+
+memory_store = _build_memory_store()
 
 
 @dataclass(frozen=True)

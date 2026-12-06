@@ -6,7 +6,7 @@ import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable, Protocol
 
 import sqlite_vec
 
@@ -22,6 +22,38 @@ class MemoryFact:
     id: int
     fact: str
     distance: float
+
+
+class MemoryBackend(Protocol):
+    """The storage surface shared by the SQLite and Postgres backends."""
+
+    def add_message(
+        self, role: str, content: str, *, thinking: str | None = None
+    ) -> int: ...
+
+    def recent_messages(
+        self, limit: int = 6, *, exclude_id: int | None = None
+    ) -> list[HistoryMessage]: ...
+
+    def add_fact(
+        self, fact: str, embedding: Iterable[float], source_message_id: int
+    ) -> bool: ...
+
+    def search_facts(
+        self,
+        query_embedding: Iterable[float],
+        limit: int = 3,
+        *,
+        exclude_source_message_id: int | None = None,
+    ) -> list[MemoryFact]: ...
+
+    def list_messages(self, limit: int = 80) -> list[dict[str, Any]]: ...
+
+    def list_facts(self, limit: int = 100) -> list[dict[str, Any]]: ...
+
+    def latest_user_message(self) -> tuple[int | None, str | None]: ...
+
+    def counts(self) -> dict[str, int]: ...
 
 
 class MemoryStore:
@@ -181,3 +213,65 @@ class MemoryStore:
                 parameters,
             ).fetchall()
         return [MemoryFact(int(row["id"]), row["fact"], float(row["distance"])) for row in rows]
+
+    def list_messages(self, limit: int = 80) -> list[dict[str, Any]]:
+        if limit <= 0:
+            return []
+        with self._session() as connection:
+            rows = connection.execute(
+                "SELECT id, role, content, thinking, created_at "
+                "FROM messages ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "id": int(row["id"]),
+                "role": row["role"],
+                "content": row["content"],
+                "thinking": row["thinking"],
+                "created_at": row["created_at"],
+            }
+            for row in reversed(rows)
+        ]
+
+    def list_facts(self, limit: int = 100) -> list[dict[str, Any]]:
+        if limit <= 0:
+            return []
+        with self._session() as connection:
+            rows = connection.execute(
+                "SELECT id, fact, source_message_id, created_at "
+                "FROM memory_facts ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "id": int(row["id"]),
+                "fact": row["fact"],
+                "source_message_id": row["source_message_id"],
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+
+    def latest_user_message(self) -> tuple[int | None, str | None]:
+        with self._session() as connection:
+            row = connection.execute(
+                "SELECT id, content FROM messages WHERE role = 'user' "
+                "ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        if row is None:
+            return (None, None)
+        return (int(row["id"]), str(row["content"]))
+
+    def counts(self) -> dict[str, int]:
+        with self._session() as connection:
+            message_count = connection.execute(
+                "SELECT COUNT(*) FROM messages"
+            ).fetchone()[0]
+            fact_count = connection.execute(
+                "SELECT COUNT(*) FROM memory_facts"
+            ).fetchone()[0]
+        return {
+            "message_count": int(message_count),
+            "fact_count": int(fact_count),
+        }

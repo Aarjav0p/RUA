@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
-from .store import HistoryMessage, MemoryStore
+from .store import HistoryMessage, MemoryBackend
 
 
 FACT_EXTRACTION_PROMPT = """Extract only durable, useful personal facts explicitly stated by the user.
@@ -48,7 +48,7 @@ class ConversationMemory:
 
     def __init__(
         self,
-        store: MemoryStore,
+        store: MemoryBackend,
         client: Any,
         embed: EmbeddingFunction,
         extraction_model: str,
