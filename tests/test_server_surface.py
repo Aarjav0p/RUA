@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 os.environ.setdefault("NVIDIA_API_KEY", "test-key")
+os.environ.setdefault("RUA_DATABASE_URL", "postgresql://u:p@127.0.0.1:1/rua")
 
 ROOT = Path(__file__).resolve().parents[1]
 

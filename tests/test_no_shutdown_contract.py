@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 os.environ.setdefault("NVIDIA_API_KEY", "test-key")
+os.environ.setdefault("RUA_DATABASE_URL", "postgresql://u:p@127.0.0.1:1/rua")
 
 import main
 from core.llm import SYSTEM_PROMPT, LLMResponse, LLMStreamEvent

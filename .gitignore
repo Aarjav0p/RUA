@@ -1,10 +1,8 @@
 .env
 __pycache__/
 *.py[cod]
-memory/*.db
-memory/*.db-shm
-memory/*.db-wal
 test.py
+dev_server.py
 .venv/
 UI/node_modules/
 UI/dist/

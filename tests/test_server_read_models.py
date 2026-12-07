@@ -1,33 +1,60 @@
 import os
-import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
 
 os.environ.setdefault("NVIDIA_API_KEY", "test-key")
+os.environ.setdefault("RUA_DATABASE_URL", "postgresql://u:p@127.0.0.1:1/rua")
 
 import UI.server as server_module
-from memory import MemoryStore
+from memory import HistoryMessage
+
+
+class FakeStore:
+    def __init__(self) -> None:
+        self.rows = [
+            {
+                "id": 1,
+                "role": "user",
+                "content": "hello",
+                "thinking": None,
+                "created_at": "2026-01-01T00:00:00+00:00",
+            },
+            {
+                "id": 2,
+                "role": "assistant",
+                "content": "hi sir",
+                "thinking": "reasoned",
+                "created_at": "2026-01-01T00:00:01+00:00",
+            },
+        ]
+
+    def list_messages(self, limit: int = 80):
+        return self.rows[-limit:]
+
+    def list_facts(self, limit: int = 100):
+        return []
+
+    def recent_messages(self, limit: int = 6, *, exclude_id=None):
+        return [HistoryMessage("user", "hello"), HistoryMessage("assistant", "hi sir")]
+
+    def latest_user_message(self):
+        return (1, "hello")
+
+    def counts(self):
+        return {"message_count": 2, "fact_count": 0}
 
 
 class ServerReadModelTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temp_directory = tempfile.TemporaryDirectory()
-        self.store = MemoryStore(
-            Path(self.temp_directory.name) / "server.db", embedding_dimensions=3
+        environment = mock.patch.dict(
+            os.environ, {"RUA_ACCESS_TOKEN": "", "RUA_ENV": ""}
         )
-        self.store.add_message("user", "hello")
-        self.store.add_message("assistant", "hi sir", thinking="reasoned")
-        environment = mock.patch.dict(os.environ, {"RUA_ACCESS_TOKEN": ""})
         environment.start()
         self.addCleanup(environment.stop)
-        store_patch = mock.patch.object(server_module, "memory_store", self.store)
+        store_patch = mock.patch.object(server_module, "memory_store", FakeStore())
         store_patch.start()
         self.addCleanup(store_patch.stop)
         self.client = server_module.create_app().test_client()
-
-    def tearDown(self) -> None:
-        self.temp_directory.cleanup()
 
     def test_messages_endpoint_returns_store_rows(self) -> None:
         response = self.client.get("/api/messages?limit=10")
