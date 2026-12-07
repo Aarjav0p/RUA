@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
 import logging
 import os
@@ -34,6 +35,22 @@ DEFAULT_PORT = int(os.getenv("RUA_UI_PORT", "8000"))
 
 _chat_lock = threading.Lock()
 _server_state: dict[str, Any] = {"last_prompt": None}
+
+
+def _access_token() -> str | None:
+    return os.getenv("RUA_ACCESS_TOKEN") or None
+
+
+def _is_production() -> bool:
+    return os.getenv("RUA_ENV", "").strip().lower() == "production"
+
+
+def _request_authorized() -> bool:
+    token = _access_token()
+    if token is None:
+        return True
+    supplied = request.headers.get("X-RUA-Token", "")
+    return hmac.compare_digest(supplied.encode(), token.encode())
 
 
 def _format_sse(event: str, payload: dict[str, Any]) -> str:
@@ -108,6 +125,18 @@ def create_app() -> Flask:
     """Create the Flask app serving both RUA APIs and the built React UI."""
     app = Flask(__name__, static_folder=None)
 
+    @app.before_request
+    def require_access_token():
+        if not request.path.startswith("/api/") or request.path == "/api/health":
+            return None
+        if _access_token() is None:
+            if _is_production():
+                return jsonify({"error": "RUA_ACCESS_TOKEN is not configured."}), 503
+            return None
+        if not _request_authorized():
+            return jsonify({"error": "Unauthorized"}), 401
+        return None
+
     @app.get("/api/health")
     def health() -> tuple[Response, int]:
         try:
@@ -117,18 +146,18 @@ def create_app() -> Flask:
             logging.exception("Memory store unreachable during health check")
             counts = {"message_count": 0, "fact_count": 0}
             status = "offline"
-        return (
-            jsonify(
-                {
-                    "status": status,
-                    "model": DEFAULT_MODEL,
-                    "embedding_model": EMBEDDING_MODEL,
-                    "api_key_configured": bool(API_KEY),
-                    **counts,
-                }
-            ),
-            200,
-        )
+
+        # The counts query runs on every ping (even unauthenticated) so an
+        # external uptime check keeps the database out of its idle pause.
+        payload = {
+            "status": status,
+            "model": DEFAULT_MODEL,
+            "embedding_model": EMBEDDING_MODEL,
+            "api_key_configured": bool(API_KEY),
+        }
+        if _request_authorized():
+            payload.update(counts)
+        return jsonify(payload), 200
 
     @app.get("/api/messages")
     def get_messages() -> tuple[Response, int]:
