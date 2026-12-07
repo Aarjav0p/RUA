@@ -124,22 +124,6 @@ export function App() {
     };
   }, []);
 
-  useEffect(() => {
-    if (needsUnlock || health?.status !== "offline") return;
-
-    const timer = window.setInterval(() => {
-      fetchHealth()
-        .then((next) => {
-          if (next.status === "online") {
-            window.location.reload();
-          }
-        })
-        .catch(() => undefined);
-    }, 15000);
-
-    return () => window.clearInterval(timer);
-  }, [health?.status, needsUnlock]);
-
   const submitPrompt = useCallback(
     async (rawText: string) => {
       const prompt = rawText.trim();
