@@ -8,11 +8,11 @@ Local web + terminal CLI.
 
 ## Stack
 
-React + TypeScript + Vite with Tailwind CSS and shadcn/ui (Radix UI primitives) inside `UI/`, paired with a Python Flask server (`UI/server.py`) serving APIs, SSE streams, and `UI/dist/` on `127.0.0.1:8000`. The shared Python core uses the NVIDIA NIM API through the `openai` client and stores memory in SQLite with `sqlite-vec` by default, or in Postgres + pgvector when `RUA_DATABASE_URL` is set.
+React + TypeScript + Vite with Tailwind CSS and shadcn/ui (Radix UI primitives) inside `UI/`, paired with a Python Flask server (`UI/server.py`) serving APIs, SSE streams, and `UI/dist/` on `127.0.0.1:8000` or Render. The shared Python core uses the NVIDIA NIM API through the `openai` client and stores memory in Postgres + pgvector (`RUA_DATABASE_URL`).
 
 ## Users
 
-Single personal owner ("sir") on a local desktop, with occasional mobile browser access (`375px+`). One continuous conversation and memory history is shared between the CLI and the web UI through the memory store (`memory/rua.db` by default, or the Postgres backend when `RUA_DATABASE_URL` is set).
+Single personal owner ("sir") on a desktop or phone (`375px+`). One continuous conversation and memory history is shared between the CLI and the web UI through the Postgres memory store.
 
 ## Product Purpose
 
@@ -20,11 +20,12 @@ An always-on local personal aide: chat in real time from the terminal or browser
 
 ## Positioning
 
-A private, persistent personal aide backed by local episodic and semantic vector memory (SQLite + `sqlite-vec`, or Postgres + pgvector) and live reasoning streams (`core/llm.py`), avoiding generic multi-tenant chatbot chrome.
+A private, persistent personal aide backed by episodic and semantic vector memory (Postgres + pgvector) and live reasoning streams (`core/llm.py`), avoiding generic multi-tenant chatbot chrome.
 
 ## Operating Context
 
-- Local single-port execution (`http://127.0.0.1:8000`) bridging browser requests directly to `core.llm` (`stream_llm`, `conversation_memory`, `memory_store`).
+- Single-port execution (`http://127.0.0.1:8000` locally, Render in production) bridging browser requests directly to `core.llm` (`stream_llm`, `conversation_memory`, `memory_store`).
+- Shared-token access gate for the public URL; `/api/health` stays public for uptime checks and DB keep-alive.
 - The CLI (`main.py`) and the web UI share the same memory and persona.
 - Desktop-first workspace layout with a mobile-friendly slide-over Memory Inspector drawer and virtual-keyboard-safe `100dvh` framing.
 - One turn at a time; the server serializes chat requests with a lock.
@@ -42,7 +43,7 @@ A private, persistent personal aide backed by local episodic and semantic vector
 
 ## Evidence on Hand
 
-- Working Python core and persistent SQLite store: `core/llm.py` (`nvidia/nemotron-3.5-super-vl-120b-a12b`, `nvidia/nemotron-3.5-embed-1b`), `memory/store.py`, `memory/context.py`, `memory/rua.db`, `main.py`, and `tests/`.
+- Working Python core and persistent Postgres store: `core/llm.py` (`nvidia/nemotron-3.5-super-vl-120b-a12b`, `nvidia/nemotron-3.5-embed-1b`), `memory/store.py`, `memory/postgres_store.py`, `memory/context.py`, `main.py`, and `tests/`.
 - Confirmed design and requirements specification: `DESIGN.md` and `.impeccable/design-full.md`.
 
 ## Product Principles

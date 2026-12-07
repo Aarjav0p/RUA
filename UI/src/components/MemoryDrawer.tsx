@@ -210,7 +210,7 @@ export function MemoryDrawer({
             <section aria-label="Stored durable facts" className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground">
-                  Stored in rua.db
+                  Stored in Postgres
                 </span>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
                   {facts.length} total

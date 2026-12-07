@@ -111,7 +111,7 @@ export function Composer({
             Enter to send · Shift + Enter for new line
           </span>
           <span className="sm:hidden">Shift + Enter for new line</span>
-          <span className="font-mono">memory/rua.db</span>
+          <span className="font-mono">Postgres · pgvector</span>
         </div>
       </div>
     </div>
