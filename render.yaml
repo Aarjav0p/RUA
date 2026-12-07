@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: rua
+    name: rua-assistant
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt && cd UI && npm ci && npm run build
