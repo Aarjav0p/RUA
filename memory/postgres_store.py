@@ -42,10 +42,18 @@ class PostgresMemoryStore:
                     self.connection_string,
                     min_size=1,
                     max_size=3,
+                    open=True,
                     configure=self._configure,
                 )
                 atexit.register(self._pool.close)
             return self._pool
+
+    def close(self) -> None:
+        """Release the pool; the next query reopens it lazily."""
+        with self._init_lock:
+            if self._pool is not None:
+                self._pool.close()
+                self._pool = None
 
     @staticmethod
     def _configure(connection: Any) -> None:

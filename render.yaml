@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: rua
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && cd UI && npm ci && npm run build
+    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --worker-class gthread --workers 1 --threads 8 --timeout 300
+    healthCheckPath: /api/health
+    envVars:
+      - key: RUA_ENV
+        value: production
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: RUA_DATABASE_URL
+        sync: false
+      - key: RUA_ACCESS_TOKEN
+        sync: false

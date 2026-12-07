@@ -1,10 +1,7 @@
-import tempfile
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 
 from memory.context import ConversationMemory
-from memory.store import MemoryStore
 
 
 class FakeCompletions:
@@ -18,29 +15,35 @@ class FakeCompletions:
         )
 
 
+class FakeStore:
+    def __init__(self) -> None:
+        self.facts: list[tuple[str, int, int]] = []
+        self.messages: list[tuple[str, str]] = []
+
+    def add_message(self, role: str, content: str, *, thinking=None) -> int:
+        self.messages.append((role, content))
+        return len(self.messages)
+
+    def add_fact(self, fact: str, embedding, source_message_id: int) -> bool:
+        self.facts.append((fact, len(list(embedding)), source_message_id))
+        return True
+
+
 class FactExtractionTests(unittest.TestCase):
     def test_extraction_budget_allows_reasoning_and_stores_fact(self):
         completions = FakeCompletions()
         client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
-        store = MemoryStore(Path(tempfile.mkdtemp()) / "facts.db")
+        store = FakeStore()
         memory = ConversationMemory(
             store, client, lambda text, kind: [0.1] * 2048, "fake-model"
         )
         try:
             message_id = store.add_message("user", "I like tea.")
+
             memory._extract_and_store_facts("I like tea.", message_id)
 
             self.assertGreaterEqual(completions.kwargs["max_tokens"], 600)
-
-            with store._session() as connection:
-                rows = connection.execute(
-                    """
-                    SELECT f.fact,
-                           (SELECT COUNT(*) FROM memory_vectors v WHERE v.rowid = f.id)
-                    FROM memory_facts f
-                    """
-                ).fetchall()
-            self.assertEqual([tuple(row) for row in rows], [("Likes tea", 1)])
+            self.assertEqual(store.facts, [("Likes tea", 2048, message_id)])
         finally:
             memory._extractor.shutdown(wait=False)
 

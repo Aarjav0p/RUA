@@ -12,5 +12,6 @@ Map: PRODUCT.md
 Map: planning.md
 Map: tests/
 Map: .venv
-Map: memory/rua.db
+Map: render.yaml
+Map: wsgi.py
 Full: .impeccable/design-full.md (read a section when you need its detail)

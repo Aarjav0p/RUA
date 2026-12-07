@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from memory import ConversationMemory, MemoryBackend, MemoryStore, PostgresMemoryStore
+from memory import ConversationMemory, MemoryBackend, PostgresMemoryStore
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT_DIR / ".env")
@@ -21,7 +21,6 @@ DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b"
 EMBEDDING_DIMENSIONS = 2048
 API_KEY = os.getenv("NVIDIA_API_KEY")
-MEMORY_DATABASE = ROOT_DIR / "memory" / "rua.db"
 
 SYSTEM_PROMPT = """
 You are RUA, a highly capable personal female AI assistant with the composed, elegant presence of JARVIS from Iron Man.
@@ -38,9 +37,12 @@ client = OpenAI(api_key=API_KEY, base_url=DEFAULT_BASE_URL)
 
 def _build_memory_store() -> MemoryBackend:
     dsn = os.getenv("RUA_DATABASE_URL")
-    if dsn:
-        return PostgresMemoryStore(dsn, EMBEDDING_DIMENSIONS)
-    return MemoryStore(MEMORY_DATABASE, EMBEDDING_DIMENSIONS)
+    if not dsn:
+        raise RuntimeError(
+            "RUA_DATABASE_URL is not set. RUA requires Postgres; add the "
+            "Supabase connection string to .env."
+        )
+    return PostgresMemoryStore(dsn, EMBEDDING_DIMENSIONS)
 
 
 memory_store = _build_memory_store()

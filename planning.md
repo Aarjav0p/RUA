@@ -7,14 +7,16 @@
 - Flask HTTP/SSE bridge (`UI/server.py`) serving the chat, memory, and health APIs plus
   the built bundle on one port.
 - Live Chain of Thought display, collapsed by default.
-- Persistent memory behind one `MemoryBackend` surface, SQLite (`memory/rua.db`) with `sqlite-vec` by default:
+- Persistent memory behind one `MemoryBackend` surface, Postgres + pgvector (`memory/postgres_store.py`, `RUA_DATABASE_URL`):
   - 6-message episodic window.
   - top-3 semantic facts per turn.
   - background fact extraction on a worker thread.
-  - optional Postgres + pgvector store (`memory/postgres_store.py`) selected via `RUA_DATABASE_URL`, same schema and API.
+  - schema created on first use; lazy connection pool.
 - Memory Inspector drawer: stored facts, recall search, recent history, runtime status.
 - Dark default / light theme toggle.
-- `unittest` suite for memory, read models, store selection, the always-on contract, and the server route surface.
+- Shared-token access gate (`RUA_ACCESS_TOKEN`), root-only unlock screen, fail-closed production mode.
+- Render Free deployment (`render.yaml`, `wsgi.py`, gunicorn) with `/api/health` as the keep-alive probe.
+- `unittest` suite for storage, auth, read models, store selection, the always-on contract, and the server route surface.
 
 ## Planned
 

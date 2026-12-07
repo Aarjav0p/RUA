@@ -10,10 +10,12 @@ import { ChatMessageList } from "@/components/ChatMessageList";
 import { Composer } from "@/components/Composer";
 import { HeaderBar } from "@/components/HeaderBar";
 import { MemoryDrawer } from "@/components/MemoryDrawer";
+import { UnlockScreen } from "@/components/UnlockScreen";
 import { useAmbientMotion } from "@/hooks/useAmbientMotion";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useTheme } from "@/hooks/useTheme";
 import {
+  ApiError,
   fetchHealth,
   fetchMemory,
   fetchMessages,
@@ -35,6 +37,7 @@ export function App() {
   const [memory, setMemory] = useState<MemorySnapshot | null>(null);
   const [isLoadingMemory, setIsLoadingMemory] = useState(false);
   const [health, setHealth] = useState<ServerHealth | null>(null);
+  const [needsUnlock, setNeedsUnlock] = useState(false);
   const [isSendingBeat, setIsSendingBeat] = useState(false);
   const [ambientPulse, setAmbientPulse] = useState<AmbientPulseEvent | null>(
     null
@@ -84,8 +87,12 @@ export function App() {
         setHealth(healthData);
         setMessages(historyMessages);
         setMemory(memoryData);
-      } catch {
+      } catch (err) {
         if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          setNeedsUnlock(true);
+          return;
+        }
         setHealth((prev) =>
           prev
             ? { ...prev, status: "offline" }
@@ -279,6 +286,10 @@ export function App() {
           },
         });
       } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setNeedsUnlock(true);
+          return;
+        }
         triggerAmbientPulse("error");
         const errorText =
           err instanceof Error ? err.message : "Failed to reach RUA server.";
@@ -333,6 +344,10 @@ export function App() {
             ? "replying"
             : "thinking"
           : "idle";
+
+  if (needsUnlock) {
+    return <UnlockScreen onUnlocked={() => window.location.reload()} />;
+  }
 
   return (
     <div className="relative isolate flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
