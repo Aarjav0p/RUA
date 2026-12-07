@@ -4,11 +4,28 @@ import type {
   MemorySnapshot,
   ServerHealth,
 } from "@/types";
+import { getAccessToken } from "@/lib/auth";
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+function authHeaders(): Record<string, string> {
+  const token = getAccessToken();
+  return token ? { "X-RUA-Token": token } : {};
+}
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     headers: {
       "Content-Type": "application/json",
+      ...authHeaders(),
       ...init?.headers,
     },
     ...init,
@@ -20,7 +37,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
       payload && typeof payload.error === "string"
         ? payload.error
         : `Request failed (${response.status})`;
-    throw new Error(detail);
+    throw new ApiError(detail, response.status);
   }
   return payload as T;
 }
@@ -77,7 +94,7 @@ export async function streamMessage(
 ): Promise<void> {
   const response = await fetch("/api/chat/stream", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ message }),
   });
 
@@ -87,7 +104,7 @@ export async function streamMessage(
       payload && typeof payload.error === "string"
         ? payload.error
         : `Request failed (${response.status})`;
-    throw new Error(detail);
+    throw new ApiError(detail, response.status);
   }
 
   if (!response.body) {
