@@ -1,9 +1,11 @@
 ﻿import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Check, Copy, KeyRound, Trash2, X } from "lucide-react";
+import { useRef } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { useModalFocus } from "@/hooks/useModalFocus";
 import { ApiError, createGuestToken, fetchTokens, revokeGuestToken } from "@/lib/api";
 import { forgetRawToken, getRawToken, rememberRawToken } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
@@ -12,6 +14,7 @@ import type { GuestTokenRecord } from "@/types";
 interface GuestAccessPanelProps {
   open: boolean;
   onClose: () => void;
+  returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 const TTL_PRESETS = [
@@ -162,7 +165,11 @@ function TokenRow({
   );
 }
 
-export function GuestAccessPanel({ open, onClose }: GuestAccessPanelProps) {
+export function GuestAccessPanel({
+  open,
+  onClose,
+  returnFocusRef,
+}: GuestAccessPanelProps) {
   const isDesktop = useIsDesktop();
   const [tokens, setTokens] = useState<GuestTokenRecord[]>([]);
   const [label, setLabel] = useState("");
@@ -171,6 +178,16 @@ export function GuestAccessPanel({ open, onClose }: GuestAccessPanelProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useModalFocus({
+    open: open && !isDesktop,
+    onClose,
+    containerRef: panelRef,
+    initialFocusRef: closeButtonRef,
+    returnFocusRef,
+  });
 
   const loadTokens = useCallback(async () => {
     setIsLoading(true);
@@ -195,17 +212,6 @@ export function GuestAccessPanel({ open, onClose }: GuestAccessPanelProps) {
     if (!open) return;
     loadTokens();
   }, [open, loadTokens]);
-
-  useEffect(() => {
-    if (!open) return;
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -256,6 +262,7 @@ export function GuestAccessPanel({ open, onClose }: GuestAccessPanelProps) {
 
   const panel = (
     <aside
+      ref={panelRef}
       id="guest-access-panel"
       role={!isDesktop ? "dialog" : undefined}
       aria-modal={!isDesktop ? true : undefined}
@@ -264,7 +271,7 @@ export function GuestAccessPanel({ open, onClose }: GuestAccessPanelProps) {
         "flex h-full flex-col border-l border-border bg-card text-card-foreground",
         isDesktop
           ? "rua-drawer-fade w-88 shrink-0 xl:w-96"
-          : "rua-drawer-enter fixed inset-y-0 right-0 z-50 h-dvh w-[min(22rem,88dvw)] shadow-xl"
+          : "rua-drawer-enter fixed inset-y-0 right-0 z-[70] h-dvh w-[min(22rem,88dvw)] shadow-xl"
       )}
     >
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
@@ -273,6 +280,7 @@ export function GuestAccessPanel({ open, onClose }: GuestAccessPanelProps) {
           <h2 className="text-sm font-semibold tracking-tight">Guest access</h2>
         </div>
         <Button
+          ref={closeButtonRef}
           type="button"
           variant="ghost"
           size="icon"
@@ -396,7 +404,7 @@ export function GuestAccessPanel({ open, onClose }: GuestAccessPanelProps) {
   return (
     <>
       <div
-        className="rua-backdrop-enter fixed inset-0 z-40 bg-background/70 backdrop-blur-sm"
+        className="rua-backdrop-enter fixed inset-0 z-[60] bg-background/70 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />

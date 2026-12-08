@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { useModalFocus } from "@/hooks/useModalFocus";
 import { cn } from "@/lib/utils";
 import type { MemorySnapshot, ServerHealth } from "@/types";
 
@@ -25,6 +26,7 @@ interface MemoryDrawerProps {
   isLoading: boolean;
   onRefresh: (query?: string) => void;
   onClear: () => Promise<void>;
+  returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 export function MemoryDrawer({
@@ -35,6 +37,7 @@ export function MemoryDrawer({
   isLoading,
   onRefresh,
   onClear,
+  returnFocusRef,
 }: MemoryDrawerProps) {
   const isDesktop = useIsDesktop();
   const [searchQuery, setSearchQuery] = useState("");
@@ -43,26 +46,20 @@ export function MemoryDrawer({
   const [clearError, setClearError] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  useModalFocus({
+    open: open && !isDesktop,
+    onClose,
+    containerRef: panelRef,
+    initialFocusRef: closeButtonRef,
+    returnFocusRef,
+  });
 
   useEffect(() => {
     if (!open) return;
-    if (!isDesktop) {
-      previousFocusRef.current = document.activeElement as HTMLElement | null;
-      closeButtonRef.current?.focus();
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      if (!isDesktop) {
-        previousFocusRef.current?.focus();
-      }
-    };
-  }, [open, isDesktop, onClose]);
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+  }, [open]);
 
   if (!open) {
     return null;
@@ -94,6 +91,7 @@ export function MemoryDrawer({
 
   const panel = (
     <aside
+      ref={panelRef}
       id="memory-drawer"
       role={!isDesktop ? "dialog" : undefined}
       aria-modal={!isDesktop ? true : undefined}

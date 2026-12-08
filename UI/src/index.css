@@ -206,6 +206,113 @@
   color: var(--muted-foreground);
 }
 
+.rua-command-surface {
+  position: relative;
+  isolation: isolate;
+}
+
+.rua-command-surface::before {
+  position: absolute;
+  inset: -1px auto auto 18%;
+  z-index: -1;
+  width: 42%;
+  height: 1px;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--primary-soft) 78%, transparent),
+    transparent
+  );
+  opacity: 0.72;
+  transition: opacity 180ms ease;
+}
+
+.rua-command-surface:focus-within::before {
+  opacity: 1;
+}
+
+.rua-signal-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.rua-signal-mark::after {
+  position: absolute;
+  inset: -3px;
+  border: 1px solid color-mix(in srgb, var(--primary-soft) 58%, transparent);
+  border-radius: 999px;
+  content: "";
+  opacity: 0.55;
+  transform: scale(0.88);
+}
+
+.rua-signal-mark[data-state="thinking"]::after {
+  border-color: color-mix(in srgb, var(--accent-orange) 72%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-orange) 24%, transparent);
+}
+
+.rua-signal-mark[data-state="offline"]::after {
+  border-color: color-mix(in srgb, var(--destructive) 62%, transparent);
+  opacity: 0.34;
+}
+
+.rua-assistant-marker > span:first-child {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 13%, transparent);
+}
+
+button[data-active="true"] {
+  position: relative;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--primary) 9%, transparent);
+}
+
+button[data-active="true"]::before {
+  position: absolute;
+  inset-block: 9px;
+  left: -8px;
+  width: 2px;
+  border-radius: 999px;
+  content: "";
+  background: var(--primary-soft);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--primary-soft) 45%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rua-signal-mark[data-state="online"]::after {
+    animation: rua-signal-breathe 3.8s ease-in-out infinite;
+  }
+
+  .rua-signal-mark[data-state="thinking"]::after {
+    animation: rua-signal-think 1.35s ease-in-out infinite;
+  }
+}
+
+@keyframes rua-signal-breathe {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes rua-signal-think {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
 @supports (field-sizing: content) {
   .composer-textarea {
     field-sizing: content;

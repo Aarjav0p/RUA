@@ -154,10 +154,10 @@ export function ChatMessageList({
                   aria-label="RUA response"
                   className="rua-msg-enter flex flex-col gap-2 py-1"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="rua-assistant-marker flex items-center gap-2">
                     <span
                       className={cn(
-                        "h-2 w-2 rounded-full",
+                        "h-2.5 w-2.5 rounded-full",
                         message.isStreaming
                           ? "bg-[var(--accent-orange)] motion-safe:animate-pulse"
                           : "bg-[var(--status-online)]"

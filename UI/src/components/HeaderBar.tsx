@@ -64,12 +64,20 @@ export function HeaderBar({
         </Button>
 
         <div className="flex items-baseline gap-2">
-          <span className="text-sm font-semibold tracking-[0.12em] text-foreground sm:tracking-[0.14em]">
-            RUA
-          </span>
-          <span className="hidden text-xs text-muted-foreground sm:inline">
-            Personal Aide
-          </span>
+          {isDesktop ? (
+            <>
+              <span className="text-sm font-semibold tracking-[0.12em] text-foreground sm:tracking-[0.14em]">
+                COMMAND DECK
+              </span>
+              <span className="hidden text-xs text-muted-foreground sm:inline">
+                Personal Aide
+              </span>
+            </>
+          ) : (
+            <span className="text-sm font-semibold tracking-[0.12em] text-foreground sm:tracking-[0.14em]">
+              RUA
+            </span>
+          )}
         </div>
 
         <Badge

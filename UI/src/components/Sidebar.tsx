@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Brain,
   Database,
@@ -9,12 +9,14 @@ import {
   Pause,
   Play,
   Sun,
+  X,
 } from "lucide-react";
 
 import { DottedSphere } from "@/components/DottedSphere";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { useModalFocus } from "@/hooks/useModalFocus";
 import type { ColorScheme } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
 import type { SessionInfo } from "@/types";
@@ -27,8 +29,10 @@ interface SidebarProps {
   session: SessionInfo | null;
   memoryOpen: boolean;
   onOpenMemory: () => void;
+  memoryTriggerRef: React.RefObject<HTMLButtonElement | null>;
   guestAccessOpen: boolean;
   onOpenGuestAccess: () => void;
+  guestAccessTriggerRef: React.RefObject<HTMLButtonElement | null>;
   scheme: ColorScheme;
   onToggleTheme: () => void;
   ambientEnabled: boolean;
@@ -36,6 +40,8 @@ interface SidebarProps {
   showThoughts: boolean;
   onToggleThoughts: () => void;
   onLogout: () => void;
+  signalState: "online" | "thinking" | "offline";
+  returnFocusRef: React.RefObject<HTMLButtonElement | null>;
 }
 
 function formatCountdown(seconds: number): string {
@@ -77,8 +83,10 @@ export function Sidebar({
   session,
   memoryOpen,
   onOpenMemory,
+  memoryTriggerRef,
   guestAccessOpen,
   onOpenGuestAccess,
+  guestAccessTriggerRef,
   scheme,
   onToggleTheme,
   ambientEnabled,
@@ -86,6 +94,8 @@ export function Sidebar({
   showThoughts,
   onToggleThoughts,
   onLogout,
+  signalState,
+  returnFocusRef,
 }: SidebarProps) {
   const isDesktop = useIsDesktop();
   const isGuest = session?.role === "guest";
@@ -93,26 +103,17 @@ export function Sidebar({
   const guestRemaining = useCountdown(
     session?.role === "guest" ? session.remaining_seconds : undefined
   );
+  const mobilePanelRef = useRef<HTMLDivElement>(null);
+  const mobileCloseRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (isDesktop) return;
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && mobileOpen) {
-        onMobileClose();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isDesktop, mobileOpen, onMobileClose]);
-
-  useEffect(() => {
-    if (isDesktop) return;
-    if (!mobileOpen) return;
-    const firstFocusable = document.querySelector<HTMLElement>(
-      "#rua-sidebar button, #rua-sidebar a"
-    );
-    firstFocusable?.focus();
-  }, [isDesktop, mobileOpen]);
+  useModalFocus({
+    open: !isDesktop && mobileOpen,
+    onClose: onMobileClose,
+    closeOnEscape: !guestAccessOpen,
+    containerRef: mobilePanelRef,
+    initialFocusRef: mobileCloseRef,
+    returnFocusRef,
+  });
 
   const showLabels = isExpanded || (!isDesktop && mobileOpen);
 
@@ -155,7 +156,11 @@ export function Sidebar({
           }
           className="h-11 w-11"
         >
-          <div className="h-7 w-7" aria-hidden="true">
+          <div
+            className="rua-signal-mark h-7 w-7"
+            data-state={signalState}
+            aria-hidden="true"
+          >
             <DottedSphere dotCount={72} interactive={false} />
           </div>
         </Button>
@@ -166,6 +171,20 @@ export function Sidebar({
             </span>
             <span className="text-xs text-muted-foreground">Personal Aide</span>
           </div>
+        ) : null}
+        {!isDesktop ? (
+          <Button
+            ref={mobileCloseRef}
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onMobileClose}
+            aria-label="Close navigation"
+            title="Close navigation"
+            className="ml-auto h-11 w-11"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
         ) : null}
       </div>
 
@@ -210,6 +229,7 @@ export function Sidebar({
               label="Memory"
               showLabel={showLabels}
               active={memoryOpen}
+              buttonRef={memoryTriggerRef}
               onClick={() => {
                 onOpenMemory();
                 onMobileClose();
@@ -224,9 +244,9 @@ export function Sidebar({
               label="Guest access"
               showLabel={showLabels}
               active={guestAccessOpen}
+              buttonRef={guestAccessTriggerRef}
               onClick={() => {
                 onOpenGuestAccess();
-                onMobileClose();
               }}
             />
           </>
@@ -296,6 +316,7 @@ export function Sidebar({
           aria-hidden="true"
         />
         <div
+          ref={mobilePanelRef}
           role="dialog"
           aria-modal="true"
           aria-label="Navigation"
@@ -316,6 +337,7 @@ interface SidebarItemProps {
   showLabel: boolean;
   active?: boolean;
   onClick: () => void;
+  buttonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 function SidebarItem({
@@ -324,11 +346,14 @@ function SidebarItem({
   showLabel,
   active = false,
   onClick,
+  buttonRef,
 }: SidebarItemProps) {
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onClick}
+      data-active={active ? "true" : undefined}
       title={label}
       aria-label={showLabel ? undefined : label}
       aria-current={active ? "true" : undefined}

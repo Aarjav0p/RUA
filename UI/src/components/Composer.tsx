@@ -78,7 +78,7 @@ export function Composer({
 
         <form
           onSubmit={handleSubmit}
-          className="flex items-end gap-2 rounded-2xl border border-input bg-card/40 p-2 backdrop-blur transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25"
+          className="rua-command-surface flex items-end gap-2 rounded-2xl border border-input bg-card/40 p-2 backdrop-blur transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25"
         >
           <label htmlFor="rua-prompt-input" className="sr-only">
             Message RUA
@@ -106,12 +106,13 @@ export function Composer({
           </Button>
         </form>
 
-        <div className="mt-1.5 flex items-center justify-between px-1 text-xs text-muted-foreground/70">
-          <span className="hidden sm:inline">
-            Enter to send · Shift + Enter for new line
+        <div className="mt-1.5 flex items-center justify-between gap-3 px-1 text-xs text-muted-foreground/70">
+          <span className="hidden items-center gap-1.5 sm:flex">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true" />
+            Command channel
           </span>
           <span className="sm:hidden">Shift + Enter for new line</span>
-          <span className="font-mono">Postgres · pgvector</span>
+          <span className="hidden font-mono sm:inline">Postgres · pgvector</span>
         </div>
       </div>
     </div>

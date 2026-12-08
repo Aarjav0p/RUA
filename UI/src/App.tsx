@@ -65,6 +65,8 @@ export function App() {
     null
   );
   const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  const guestAccessTriggerRef = useRef<HTMLButtonElement>(null);
+  const memoryTriggerRef = useRef<HTMLButtonElement>(null);
   const pulseSeqRef = useRef(0);
   const refreshTimerRef = useRef<number | null>(null);
   const sendingTimerRef = useRef<number | null>(null);
@@ -191,7 +193,14 @@ export function App() {
 
   const closeMobileSidebar = useCallback(() => {
     setSidebarMobileOpen(false);
-    window.setTimeout(() => sidebarToggleRef.current?.focus(), 0);
+  }, []);
+
+  const closeGuestAccess = useCallback(() => {
+    setGuestAccessOpen(false);
+  }, []);
+
+  const closeMemory = useCallback(() => {
+    setDrawerOpen(false);
   }, []);
 
   useEffect(() => {
@@ -469,8 +478,10 @@ export function App() {
           session={session}
           memoryOpen={drawerOpen}
           onOpenMemory={handleToggleDrawer}
+          memoryTriggerRef={memoryTriggerRef}
           guestAccessOpen={guestAccessOpen}
           onOpenGuestAccess={() => setGuestAccessOpen(true)}
+          guestAccessTriggerRef={guestAccessTriggerRef}
           scheme={scheme}
           onToggleTheme={handleToggleTheme}
           ambientEnabled={ambientEnabled}
@@ -478,6 +489,14 @@ export function App() {
           showThoughts={showThoughts}
           onToggleThoughts={() => setShowThoughts((prev) => !prev)}
           onLogout={handleLogout}
+          signalState={
+            serverStatus === "offline"
+              ? "offline"
+              : isThinking
+                ? "thinking"
+                : "online"
+          }
+          returnFocusRef={sidebarToggleRef}
         />
 
         <main
@@ -520,7 +539,8 @@ export function App() {
         {session?.role !== "guest" ? (
           <MemoryDrawer
             open={drawerOpen}
-            onClose={() => setDrawerOpen(false)}
+            onClose={closeMemory}
+            returnFocusRef={memoryTriggerRef}
             memory={memory}
             health={health}
             isLoading={isLoadingMemory}
@@ -534,7 +554,8 @@ export function App() {
         {session?.role === "owner" ? (
           <GuestAccessPanel
             open={guestAccessOpen}
-            onClose={() => setGuestAccessOpen(false)}
+            onClose={closeGuestAccess}
+            returnFocusRef={guestAccessTriggerRef}
           />
         ) : null}
       </div>
