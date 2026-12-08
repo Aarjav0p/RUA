@@ -10,18 +10,21 @@ import { ChatMessageList } from "@/components/ChatMessageList";
 import { Composer } from "@/components/Composer";
 import { HeaderBar } from "@/components/HeaderBar";
 import { MemoryDrawer } from "@/components/MemoryDrawer";
+import { ScatterOverlay } from "@/components/ScatterOverlay";
 import { UnlockScreen } from "@/components/UnlockScreen";
+import type { ScatterSnapshot } from "@/components/DottedSphere";
 import { useAmbientMotion } from "@/hooks/useAmbientMotion";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useTheme } from "@/hooks/useTheme";
 import {
   ApiError,
+  clearMemory,
   fetchHealth,
   fetchMemory,
   fetchMessages,
   streamMessage,
 } from "@/lib/api";
-import { getAccessToken } from "@/lib/auth";
+import { clearAccessToken, getAccessToken, wasLoggedOut } from "@/lib/auth";
 import type { ChatMessage, MemorySnapshot, ServerHealth } from "@/types";
 
 export function App() {
@@ -39,9 +42,10 @@ export function App() {
   const [isLoadingMemory, setIsLoadingMemory] = useState(false);
   const [health, setHealth] = useState<ServerHealth | null>(null);
   const [needsUnlock, setNeedsUnlock] = useState(
-    () => getAccessToken() !== null
+    () => getAccessToken() !== null || wasLoggedOut()
   );
   const [justUnlocked, setJustUnlocked] = useState(false);
+  const [scatter, setScatter] = useState<ScatterSnapshot | null>(null);
   const [isSendingBeat, setIsSendingBeat] = useState(false);
   const [ambientPulse, setAmbientPulse] = useState<AmbientPulseEvent | null>(
     null
@@ -143,6 +147,22 @@ export function App() {
     setHealth(healthData);
     setMessages(historyMessages);
     setMemory(memoryData);
+  }, []);
+
+  const handleClearMemory = useCallback(async () => {
+    await clearMemory();
+    setMessages([]);
+    setMemory(null);
+    setHealth((prev) =>
+      prev ? { ...prev, message_count: 0, fact_count: 0 } : prev
+    );
+    await loadMemory({ includeRetrieval: false, pulseOnLoad: true });
+  }, [loadMemory]);
+
+  const handleLogout = useCallback(() => {
+    clearAccessToken();
+    setScatter(null);
+    setNeedsUnlock(true);
   }, []);
 
   useEffect(() => {
@@ -376,6 +396,7 @@ export function App() {
     return (
       <UnlockScreen
         onAuthenticated={handleAuthenticated}
+        onScatter={setScatter}
         onExited={() => {
           setNeedsUnlock(false);
           setIsLoadingHistory(false);
@@ -421,6 +442,7 @@ export function App() {
           drawerOpen={drawerOpen}
           onToggleDrawer={handleToggleDrawer}
           factCount={factCount}
+          onLogout={handleLogout}
         />
       </div>
 
@@ -456,8 +478,16 @@ export function App() {
           onRefresh={(query) =>
             loadMemory({ query, includeRetrieval: true, pulseOnLoad: true })
           }
+          onClear={handleClearMemory}
         />
       </div>
+
+      {scatter ? (
+        <ScatterOverlay
+          snapshot={scatter}
+          onDone={() => setScatter(null)}
+        />
+      ) : null}
     </div>
   );
 }

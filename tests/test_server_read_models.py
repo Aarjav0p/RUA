@@ -11,6 +11,7 @@ from memory import HistoryMessage
 
 class FakeStore:
     def __init__(self) -> None:
+        self.clear_calls = 0
         self.rows = [
             {
                 "id": 1,
@@ -43,6 +44,9 @@ class FakeStore:
     def counts(self):
         return {"message_count": 2, "fact_count": 0}
 
+    def clear_all(self):
+        self.clear_calls += 1
+
 
 class ServerReadModelTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -51,7 +55,8 @@ class ServerReadModelTests(unittest.TestCase):
         )
         environment.start()
         self.addCleanup(environment.stop)
-        store_patch = mock.patch.object(server_module, "memory_store", FakeStore())
+        self.store = FakeStore()
+        store_patch = mock.patch.object(server_module, "memory_store", self.store)
         store_patch.start()
         self.addCleanup(store_patch.stop)
         self.client = server_module.create_app().test_client()
@@ -83,6 +88,26 @@ class ServerReadModelTests(unittest.TestCase):
         self.assertEqual(body["status"], "online")
         self.assertEqual(body["message_count"], 2)
         self.assertEqual(body["fact_count"], 0)
+
+    def test_delete_memory_clears_the_store(self) -> None:
+        response = self.client.delete("/api/memory")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"cleared": True})
+        self.assertEqual(self.store.clear_calls, 1)
+
+    def test_delete_memory_reports_a_store_failure(self) -> None:
+        class BrokenStore:
+            def clear_all(self):
+                raise RuntimeError("database unreachable")
+
+        with mock.patch.object(server_module, "memory_store", BrokenStore()):
+            response = self.client.delete("/api/memory")
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.get_json(), {"error": "Could not clear memory."}
+        )
 
     def test_health_is_200_and_offline_when_store_fails(self) -> None:
         class BrokenStore:

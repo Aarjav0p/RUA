@@ -38,13 +38,22 @@
   --scrollbar-track: #f4f4f5;
   --scrollbar-thumb: #a1a1aa;
 
-  /* Ambient blue/orange background gradient stops (light mode — keeps muted grey >= 4.5:1) */
-  --aura-blue-core: rgb(37 99 235 / 0.2);
-  --aura-blue-mid: rgb(96 165 250 / 0.09);
-  --aura-blue-edge: rgb(147 197 253 / 0.03);
-  --aura-orange-core: rgb(234 88 12 / 0.17);
-  --aura-orange-mid: rgb(251 146 60 / 0.08);
-  --aura-orange-edge: rgb(253 186 116 / 0.025);
+  /* Ambient aura stops — the dotted sphere palette (light mode: darker hues, low alpha) */
+  --aura-teal-core: hsl(190 70% 38% / 0.16);
+  --aura-teal-mid: hsl(190 70% 42% / 0.07);
+  --aura-teal-edge: hsl(190 70% 45% / 0.02);
+  --aura-blue-core: hsl(218 75% 47% / 0.18);
+  --aura-blue-mid: hsl(218 78% 50% / 0.08);
+  --aura-blue-edge: hsl(218 80% 55% / 0.025);
+  --aura-violet-core: hsl(262 70% 50% / 0.15);
+  --aura-violet-mid: hsl(262 72% 54% / 0.06);
+  --aura-violet-edge: hsl(262 75% 58% / 0.02);
+  --aura-pink-core: hsl(318 68% 48% / 0.13);
+  --aura-pink-mid: hsl(318 70% 52% / 0.055);
+  --aura-pink-edge: hsl(318 72% 56% / 0.02);
+  --aura-orange-core: hsl(20 85% 48% / 0.15);
+  --aura-orange-mid: hsl(20 85% 52% / 0.065);
+  --aura-orange-edge: hsl(20 88% 56% / 0.02);
   --aura-alert-core: rgb(220 38 38 / 0.16);
 }
 
@@ -89,13 +98,22 @@
   --scrollbar-track: #111114;
   --scrollbar-thumb: #3f3f46;
 
-  /* Ambient blue/orange background gradient stops (dark mode — keeps #a1a1aa >= 4.5:1) */
-  --aura-blue-core: rgb(37 99 235 / 0.25);
-  --aura-blue-mid: rgb(59 130 246 / 0.11);
-  --aura-blue-edge: rgb(29 78 216 / 0.03);
-  --aura-orange-core: rgb(249 115 22 / 0.21);
-  --aura-orange-mid: rgb(234 88 12 / 0.085);
-  --aura-orange-edge: rgb(234 88 12 / 0.025);
+  /* Ambient aura stops — the dotted sphere palette (dark mode: hsl(hue 85% 64%)) */
+  --aura-teal-core: hsl(190 85% 64% / 0.22);
+  --aura-teal-mid: hsl(190 85% 64% / 0.09);
+  --aura-teal-edge: hsl(190 85% 64% / 0.025);
+  --aura-blue-core: hsl(218 85% 64% / 0.25);
+  --aura-blue-mid: hsl(218 85% 64% / 0.1);
+  --aura-blue-edge: hsl(218 85% 64% / 0.03);
+  --aura-violet-core: hsl(262 85% 64% / 0.22);
+  --aura-violet-mid: hsl(262 85% 64% / 0.09);
+  --aura-violet-edge: hsl(262 85% 64% / 0.025);
+  --aura-pink-core: hsl(318 85% 64% / 0.2);
+  --aura-pink-mid: hsl(318 85% 64% / 0.08);
+  --aura-pink-edge: hsl(318 85% 64% / 0.025);
+  --aura-orange-core: hsl(20 85% 64% / 0.2);
+  --aura-orange-mid: hsl(20 85% 64% / 0.08);
+  --aura-orange-edge: hsl(20 85% 64% / 0.025);
   --aura-alert-core: rgb(220 38 38 / 0.2);
 }
 
@@ -469,7 +487,7 @@
   }
 }
 
-/* Reactive ambient blue/orange aura stage (compositor transforms & opacity only) */
+/* Reactive ambient sphere-palette aura stage (compositor transforms & opacity only) */
 .rua-ambient-root {
   position: absolute;
   inset: 0;
@@ -504,15 +522,16 @@
   background-image:
     radial-gradient(
       ellipse 56% 48% at 24% 22% var(--in-oklab),
-      var(--aura-blue-core) 0%,
-      var(--aura-blue-mid) 36%,
-      var(--aura-blue-edge) 58%,
+      var(--aura-teal-core) 0%,
+      var(--aura-teal-mid) 36%,
+      var(--aura-teal-edge) 58%,
       transparent 74%
     ),
     radial-gradient(
       ellipse 44% 38% at 20% 82% var(--in-oklab),
-      var(--aura-blue-mid) 0%,
-      var(--aura-blue-edge) 48%,
+      var(--aura-blue-core) 0%,
+      var(--aura-blue-mid) 36%,
+      var(--aura-blue-edge) 54%,
       transparent 72%
     );
 }
@@ -528,7 +547,9 @@
     ),
     radial-gradient(
       ellipse 40% 34% at 74% 18% var(--in-oklab),
-      var(--aura-orange-mid) 0%,
+      var(--aura-pink-core) 0%,
+      var(--aura-pink-mid) 34%,
+      var(--aura-pink-edge) 54%,
       transparent 68%
     );
 }
@@ -537,13 +558,16 @@
   background-image:
     radial-gradient(
       ellipse 68% 30% at 38% 48% var(--in-oklab),
-      var(--aura-blue-mid) 0%,
-      transparent 66%
+      var(--aura-violet-core) 0%,
+      var(--aura-violet-mid) 38%,
+      var(--aura-violet-edge) 58%,
+      transparent 70%
     ),
     radial-gradient(
       ellipse 64% 28% at 64% 52% var(--in-oklab),
-      var(--aura-orange-mid) 0%,
-      transparent 66%
+      var(--aura-pink-core) 0%,
+      var(--aura-pink-mid) 38%,
+      transparent 70%
     );
 }
 
@@ -740,36 +764,39 @@
 @keyframes rua-aura-orbit-blue {
   0%,
   100% {
-    transform: translate3d(0%, 0%, 0) scale(1);
+    transform: translate3d(-5%, 2%, 0) scale(1.02);
   }
-  33% {
-    transform: translate3d(6%, 4%, 0) scale(1.06);
+  30% {
+    transform: translate3d(8%, 7%, 0) scale(1.1);
   }
-  66% {
-    transform: translate3d(-3%, 7%, 0) scale(0.97);
+  62% {
+    transform: translate3d(3%, -6%, 0) scale(0.97);
   }
 }
 
 @keyframes rua-aura-orbit-orange {
   0%,
   100% {
-    transform: translate3d(0%, 0%, 0) scale(1);
+    transform: translate3d(4%, -2%, 0) scale(1.03);
   }
-  40% {
-    transform: translate3d(-7%, -5%, 0) scale(1.07);
+  36% {
+    transform: translate3d(-8%, -6%, 0) scale(1.09);
   }
-  75% {
-    transform: translate3d(4%, -8%, 0) scale(0.96);
+  70% {
+    transform: translate3d(-2%, 8%, 0) scale(0.98);
   }
 }
 
 @keyframes rua-aura-ribbon-drift {
   0%,
   100% {
-    transform: translate3d(-3%, 1%, 0) scale(1);
+    transform: translate3d(-6%, 2%, 0) scale(1);
   }
-  50% {
-    transform: translate3d(4%, -3%, 0) scale(1.08);
+  45% {
+    transform: translate3d(7%, -4%, 0) scale(1.1);
+  }
+  75% {
+    transform: translate3d(2%, 5%, 0) scale(1.03);
   }
 }
 
@@ -785,15 +812,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .rua-aura-drift-blue {
-    animation: rua-aura-orbit-blue 24s ease-in-out infinite;
+    animation: rua-aura-orbit-blue 44s ease-in-out infinite;
   }
 
   .rua-aura-drift-orange {
-    animation: rua-aura-orbit-orange 20s ease-in-out infinite;
+    animation: rua-aura-orbit-orange 37s ease-in-out infinite;
   }
 
   .rua-aura-drift-ribbon {
-    animation: rua-aura-ribbon-drift 28s ease-in-out infinite;
+    animation: rua-aura-ribbon-drift 53s ease-in-out infinite;
   }
 
   .rua-ambient-root[data-phase="thinking"] .rua-aura-breathe {

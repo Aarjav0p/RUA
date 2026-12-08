@@ -1,10 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff, Pause, Play } from "lucide-react";
 
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
-import { DottedSphere } from "@/components/DottedSphere";
+import {
+  DottedSphere,
+  type DottedSphereHandle,
+  type ScatterSnapshot,
+} from "@/components/DottedSphere";
 import { Button } from "@/components/ui/button";
-import { ApiError, fetchMessages } from "@/lib/api";
+import { ApiError } from "@/lib/api";
 import {
   clearAccessToken,
   getAccessToken,
@@ -13,13 +17,8 @@ import {
 
 interface UnlockScreenProps {
   onAuthenticated: () => Promise<void>;
+  onScatter: (snapshot: ScatterSnapshot) => void;
   onExited: () => void;
-}
-
-const EXIT_DURATION = 720;
-
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
 function usePrefersReducedMotion(): boolean {
@@ -39,9 +38,11 @@ function usePrefersReducedMotion(): boolean {
 
 export function UnlockScreen({
   onAuthenticated,
+  onScatter,
   onExited,
 }: UnlockScreenProps) {
   const reducedMotion = usePrefersReducedMotion();
+  const sphereRef = useRef<DottedSphereHandle>(null);
   const [savedToken, setSavedToken] = useState<string | null>(() =>
     getAccessToken()
   );
@@ -50,19 +51,18 @@ export function UnlockScreen({
   const [showForm, setShowForm] = useState(() => getAccessToken() === null);
   const [error, setError] = useState<string | null>(null);
   const [isChecking, setIsChecking] = useState(false);
-  const [isScattering, setIsScattering] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
 
   async function unlock(candidate: string) {
     const value = candidate.trim();
-    if (!value || isChecking || isScattering) return;
+    if (!value || isChecking) return;
 
     setIsChecking(true);
     setError(null);
     storeAccessToken(value);
 
     try {
-      await fetchMessages(1);
+      await onAuthenticated();
     } catch (err) {
       setIsChecking(false);
 
@@ -80,14 +80,11 @@ export function UnlockScreen({
       return;
     }
 
-    setSavedToken(getAccessToken());
-    setIsScattering(true);
+    const snapshot = reducedMotion
+      ? null
+      : sphereRef.current?.getScatterSnapshot() ?? null;
 
-    const loading = onAuthenticated().catch(() => undefined);
-    await Promise.all([
-      loading,
-      delay(reducedMotion ? 160 : EXIT_DURATION),
-    ]);
+    if (snapshot) onScatter(snapshot);
     onExited();
   }
 
@@ -127,26 +124,21 @@ export function UnlockScreen({
         </button>
       ) : null}
 
-      <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-7">
+      <div className="relative z-10 flex w-full max-w-md flex-col items-center">
         <div className="relative w-[min(74vmin,440px)] max-w-full">
           <div className="aspect-square w-full">
             <DottedSphere
-              scattering={isScattering}
+              ref={sphereRef}
               paused={isPaused || reducedMotion}
             />
           </div>
+          <p className="-mt-8 pl-[0.4em] text-center font-mono text-3xl font-semibold tracking-[0.4em] text-foreground uppercase sm:-mt-14 sm:text-4xl">
+            RUA
+          </p>
         </div>
 
-        <div
-          inert={isScattering || undefined}
-          className={`w-full max-w-sm transition duration-500 ease-out ${
-            isScattering ? "translate-y-2 opacity-0" : "translate-y-0 opacity-100"
-          }`}
-        >
+        <div className="mt-9 w-full max-w-sm">
           <div className="mb-5 space-y-1.5 text-center">
-            <p className="font-mono text-[0.65rem] font-semibold tracking-[0.3em] text-muted-foreground uppercase">
-              RUA
-            </p>
             <h1 className="text-lg font-semibold">Access token required</h1>
             <p className="text-sm text-muted-foreground">
               Unlock the assistant to continue.

@@ -245,3 +245,10 @@ class PostgresMemoryStore:
             "message_count": int(message_row["message_count"]),
             "fact_count": int(fact_row["fact_count"]),
         }
+
+    def clear_all(self) -> None:
+        """Delete every message and fact, resetting their id sequences."""
+        with self._session() as connection:
+            connection.execute(
+                "truncate table messages, memory_facts restart identity"
+            )

@@ -263,7 +263,7 @@ export function AmbientBackdrop({
       data-motion={ambientEnabled ? "active" : "paused"}
       className="rua-ambient-root"
     >
-      {/* Continuous ambient blue & orange atmospheric fields */}
+      {/* Continuous ambient sphere-palette atmospheric fields */}
       <div className="rua-aura-field rua-aura-blue">
         <div className="rua-aura-drift rua-aura-drift-blue rua-aura-gradient-blue" />
       </div>

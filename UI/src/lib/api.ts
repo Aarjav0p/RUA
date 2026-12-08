@@ -81,6 +81,10 @@ export async function fetchMemory(options?: {
   return requestJson<MemorySnapshot>(`/api/memory${suffix}`);
 }
 
+export async function clearMemory(): Promise<void> {
+  await requestJson<{ cleared: boolean }>("/api/memory", { method: "DELETE" });
+}
+
 export interface StreamHandlers {
   onThinkingDelta: (delta: string) => void;
   onContentDelta: (delta: string) => void;

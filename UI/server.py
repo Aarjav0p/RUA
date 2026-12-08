@@ -198,6 +198,16 @@ def create_app() -> Flask:
             200,
         )
 
+    @app.delete("/api/memory")
+    def clear_memory() -> tuple[Response, int]:
+        try:
+            memory_store.clear_all()
+            _server_state["last_prompt"] = None
+        except Exception:
+            logging.exception("Failed to clear RUA memory")
+            return jsonify({"error": "Could not clear memory."}), 500
+        return jsonify({"cleared": True}), 200
+
     @app.post("/api/chat/stream")
     def chat_stream() -> Response | tuple[Response, int]:
         payload = request.get_json(silent=True) or {}

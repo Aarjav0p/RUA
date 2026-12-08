@@ -6,6 +6,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -23,6 +24,7 @@ interface MemoryDrawerProps {
   health: ServerHealth | null;
   isLoading: boolean;
   onRefresh: (query?: string) => void;
+  onClear: () => Promise<void>;
 }
 
 export function MemoryDrawer({
@@ -32,9 +34,13 @@ export function MemoryDrawer({
   health,
   isLoading,
   onRefresh,
+  onClear,
 }: MemoryDrawerProps) {
   const isDesktop = useIsDesktop();
   const [searchQuery, setSearchQuery] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
+  const [clearError, setClearError] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -65,6 +71,21 @@ export function MemoryDrawer({
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onRefresh(searchQuery);
+  }
+
+  async function handleClear() {
+    setIsClearing(true);
+    setClearError(null);
+    try {
+      await onClear();
+      setConfirmClear(false);
+    } catch (err) {
+      setClearError(
+        err instanceof Error ? err.message : "Could not clear memory."
+      );
+    } finally {
+      setIsClearing(false);
+    }
   }
 
   const facts = memory?.facts ?? [];
@@ -324,6 +345,58 @@ export function MemoryDrawer({
             )}
           </TabsContent>
         </Tabs>
+      </div>
+
+      <div className="shrink-0 border-t border-border p-3">
+        {confirmClear ? (
+          <div className="space-y-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3">
+            <p className="text-xs leading-relaxed text-foreground">
+              Delete every message and durable fact? This cannot be undone.
+            </p>
+            {clearError && (
+              <p role="alert" className="text-xs text-[var(--destructive-text)]">
+                {clearError}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={handleClear}
+                disabled={isClearing}
+                className="h-8 flex-1"
+              >
+                {isClearing ? "Clearing..." : "Delete everything"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setConfirmClear(false);
+                  setClearError(null);
+                }}
+                disabled={isClearing}
+                className="h-8 flex-1"
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setConfirmClear(true)}
+            disabled={isClearing}
+            className="h-9 w-full gap-2 text-[var(--destructive-text)]"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Clear all memory
+          </Button>
+        )}
       </div>
     </aside>
   );

@@ -1,5 +1,6 @@
-import { Brain, Database, Moon, Sun } from "lucide-react";
+import { Brain, Database, LogOut, Moon, Sun } from "lucide-react";
 
+import { DottedSphere } from "@/components/DottedSphere";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ColorScheme } from "@/hooks/useTheme";
@@ -17,6 +18,7 @@ interface HeaderBarProps {
   drawerOpen: boolean;
   onToggleDrawer: () => void;
   factCount: number;
+  onLogout: () => void;
 }
 
 function AmbientMotionIcon({ active }: { active: boolean }) {
@@ -62,39 +64,11 @@ function AmbientMotionIcon({ active }: { active: boolean }) {
   );
 }
 
-function RuaEmblem() {
+function RuaEmblem({ paused }: { paused: boolean }) {
   return (
-    <svg
-      viewBox="0 0 28 28"
-      className="h-6 w-6 sm:h-7 sm:w-7"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle
-        cx="14"
-        cy="14"
-        r="11.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="text-border"
-      />
-      <path
-        d="M14 2.5A11.5 11.5 0 0 1 25.5 14"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        className="text-primary"
-      />
-      <circle
-        cx="14"
-        cy="14"
-        r="5.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="text-muted-foreground"
-      />
-      <circle cx="14" cy="14" r="2.2" className="fill-[var(--accent-orange)]" />
-    </svg>
+    <div className="h-7 w-7 shrink-0" aria-hidden="true">
+      <DottedSphere dotCount={72} interactive={false} paused={paused} />
+    </div>
   );
 }
 
@@ -110,6 +84,7 @@ export function HeaderBar({
   drawerOpen,
   onToggleDrawer,
   factCount,
+  onLogout,
 }: HeaderBarProps) {
   const statusLabel =
     status === "offline"
@@ -126,10 +101,10 @@ export function HeaderBar({
         : "bg-[var(--status-online)]";
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card/82 px-2.5 backdrop-blur-md sm:px-5">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card/82 px-2 backdrop-blur-md sm:px-5">
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <div className="flex items-center gap-2 sm:gap-2.5">
-          <RuaEmblem />
+          <RuaEmblem paused={!ambientEnabled} />
           <div className="flex items-baseline gap-2">
             <span className="text-sm font-semibold tracking-[0.12em] text-foreground sm:tracking-[0.14em]">
               RUA
@@ -160,7 +135,7 @@ export function HeaderBar({
         </Badge>
       </div>
 
-      <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-0 sm:gap-2">
         <Button
           id="ambient-motion-toggle"
           type="button"
@@ -243,6 +218,18 @@ export function HeaderBar({
           <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-xs leading-none text-muted-foreground tabular-nums">
             {factCount}
           </span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onLogout}
+          aria-label="Log out"
+          title="Log out and require the access token again"
+          className="h-11 w-9 sm:w-11"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
     </header>
