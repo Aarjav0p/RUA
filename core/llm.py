@@ -2,13 +2,20 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from memory import ConversationMemory, MemoryBackend, PostgresMemoryStore
+from memory import (
+    ConversationMemory,
+    GuestAccessStore,
+    GuestMemoryStore,
+    MemoryBackend,
+    PostgresMemoryStore,
+)
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT_DIR / ".env")
@@ -87,20 +94,41 @@ def _embed(text: str, input_type: str) -> list[float]:
     return embedding
 
 
+_fact_extractor = ThreadPoolExecutor(
+    max_workers=1, thread_name_prefix="memory-extractor"
+)
+
 conversation_memory = ConversationMemory(
     memory_store,
     client,
     _embed,
     os.getenv("FACT_EXTRACTION_MODEL", DEFAULT_MODEL),
+    _fact_extractor,
 )
 
+guest_access_store = GuestAccessStore(memory_store, EMBEDDING_DIMENSIONS)
 
-def _prepare_messages(prompt: str) -> list[dict[str, str]]:
+
+def build_guest_memory(token_id: int) -> ConversationMemory:
+    """Build a conversation memory scoped to one guest token."""
+    return ConversationMemory(
+        GuestMemoryStore(memory_store, token_id, EMBEDDING_DIMENSIONS),
+        client,
+        _embed,
+        os.getenv("FACT_EXTRACTION_MODEL", DEFAULT_MODEL),
+        _fact_extractor,
+    )
+
+
+def _prepare_messages(
+    prompt: str, memory: ConversationMemory | None = None
+) -> list[dict[str, str]]:
     if not prompt.strip():
         raise ValueError("prompt must not be empty")
 
-    user_message_id = conversation_memory.remember_user_message(prompt)
-    context = conversation_memory.retrieve_context(prompt, user_message_id)
+    active_memory = memory or conversation_memory
+    user_message_id = active_memory.remember_user_message(prompt)
+    context = active_memory.retrieve_context(prompt, user_message_id)
     return [
         {"role": "system", "content": SYSTEM_PROMPT + context.format_for_system_prompt()},
         *[{"role": message.role, "content": message.content} for message in context.history],
@@ -183,9 +211,12 @@ class _InlineThinkSplitter:
         return [(kind, leftover)]
 
 
-def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
+def stream_llm(
+    prompt: str, memory: ConversationMemory | None = None
+) -> Iterator[LLMStreamEvent]:
     """Stream model thinking and final content deltas, then persist both."""
-    messages = _prepare_messages(prompt)
+    active_memory = memory or conversation_memory
+    messages = _prepare_messages(prompt, active_memory)
     thinking_parts: list[str] = []
     content_parts: list[str] = []
     splitter = _InlineThinkSplitter()
@@ -242,7 +273,7 @@ def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
         raise RuntimeError("The LLM returned an empty response.")
 
     thinking = "".join(thinking_parts).strip() or None
-    conversation_memory.remember_assistant_message(answer, thinking=thinking)
+    active_memory.remember_assistant_message(answer, thinking=thinking)
     yield LLMStreamEvent(
         kind="done",
         response=LLMResponse(content=answer, thinking=thinking),

@@ -52,12 +52,13 @@ class ConversationMemory:
         client: Any,
         embed: EmbeddingFunction,
         extraction_model: str,
+        extractor: ThreadPoolExecutor | None = None,
     ) -> None:
         self.store = store
         self._client = client
         self._embed = embed
         self._extraction_model = extraction_model
-        self._extractor = ThreadPoolExecutor(
+        self._extractor = extractor or ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="memory-extractor"
         )
 
