@@ -21,6 +21,7 @@ import {
   fetchMessages,
   streamMessage,
 } from "@/lib/api";
+import { getAccessToken } from "@/lib/auth";
 import type { ChatMessage, MemorySnapshot, ServerHealth } from "@/types";
 
 export function App() {
@@ -37,7 +38,10 @@ export function App() {
   const [memory, setMemory] = useState<MemorySnapshot | null>(null);
   const [isLoadingMemory, setIsLoadingMemory] = useState(false);
   const [health, setHealth] = useState<ServerHealth | null>(null);
-  const [needsUnlock, setNeedsUnlock] = useState(false);
+  const [needsUnlock, setNeedsUnlock] = useState(
+    () => getAccessToken() !== null
+  );
+  const [justUnlocked, setJustUnlocked] = useState(false);
   const [isSendingBeat, setIsSendingBeat] = useState(false);
   const [ambientPulse, setAmbientPulse] = useState<AmbientPulseEvent | null>(
     null
@@ -74,6 +78,12 @@ export function App() {
   );
 
   useEffect(() => {
+    // A saved token means the shell is a locked screen; unlocking loads the data.
+    if (needsUnlock) {
+      setIsLoadingHistory(false);
+      return;
+    }
+
     let active = true;
 
     async function bootstrap() {
@@ -123,6 +133,23 @@ export function App() {
       }
     };
   }, []);
+
+  const handleAuthenticated = useCallback(async () => {
+    const [healthData, historyMessages, memoryData] = await Promise.all([
+      fetchHealth(),
+      fetchMessages(),
+      fetchMemory(),
+    ]);
+    setHealth(healthData);
+    setMessages(historyMessages);
+    setMemory(memoryData);
+  }, []);
+
+  useEffect(() => {
+    if (!justUnlocked) return;
+    const timer = window.setTimeout(() => setJustUnlocked(false), 900);
+    return () => window.clearTimeout(timer);
+  }, [justUnlocked]);
 
   const submitPrompt = useCallback(
     async (rawText: string) => {
@@ -346,11 +373,24 @@ export function App() {
           : "idle";
 
   if (needsUnlock) {
-    return <UnlockScreen onUnlocked={() => window.location.reload()} />;
+    return (
+      <UnlockScreen
+        onAuthenticated={handleAuthenticated}
+        onExited={() => {
+          setNeedsUnlock(false);
+          setIsLoadingHistory(false);
+          setJustUnlocked(true);
+        }}
+      />
+    );
   }
 
   return (
-    <div className="relative isolate flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+    <div
+      className={`relative isolate flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground ${
+        justUnlocked ? "rua-chat-enter" : ""
+      }`}
+    >
       <AmbientBackdrop
         phase={ambientPhase}
         pulse={ambientPulse}
