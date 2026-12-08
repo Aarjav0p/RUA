@@ -15,6 +15,11 @@
 - Memory Inspector drawer: stored facts, recall search, recent history, runtime status.
 - Dark default / light theme toggle.
 - Shared-token access gate (`RUA_ACCESS_TOKEN`), root-only unlock screen, fail-closed production mode.
+- Guest access links (`memory/guest.py`): owner mints expiring tokens from the sidebar,
+  each guest gets an isolated conversation and facts, revoked or expired links cascade
+  their data away.
+- Sidebar shell: collapsible navigation on desktop, modal overlay on mobile, with the
+  emblem, memory, guest access, theme, ambience, thoughts, and log out controls.
 - Render Free deployment (`render.yaml`, `wsgi.py`, gunicorn) with `/api/health` as the keep-alive probe.
 - `unittest` suite for storage, auth, read models, store selection, the always-on contract, and the server route surface.
 

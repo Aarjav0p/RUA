@@ -83,13 +83,26 @@ npm run dev
 The Vite dev server runs on `http://127.0.0.1:5173` and proxies `/api` to `:8000`.
 `dev_server.py` is git-ignored; `UI/server.py` works the same way without the reloader.
 
-## Access Token
+## Access Token and Guest Links
 
 When `RUA_ACCESS_TOKEN` is set, every API route except `/api/health` requires the token.
 Open the UI once with `http://127.0.0.1:8000/#token=<token>`; the client stores it in
 `localStorage`, removes it from the URL, and sends it as `X-RUA-Token`. A wrong token
 shows an unlock screen. With `RUA_ENV=production`, a missing token makes the API return
 `503` instead of running open.
+
+The owner can also mint temporary guest links from the sidebar's **Guest access** panel.
+Each link carries its own expiry (30 minutes to 24 hours) and opens RUA in a separate,
+isolated conversation:
+
+- Guests get their own episodic window and their own extracted facts, deleted when the
+  link expires or is revoked. Your own memory is never shown to a guest.
+- Guests cannot read the Memory Inspector, clear memory, or mint or list links.
+- The raw guest link is listed in the panel every time, so you can re-copy it later from
+  any device, and **Revoke** kills it immediately.
+
+Send the copied link to a friend. When it expires, they get the unlock screen with
+"This guest link has expired."
 
 ## Deploy on Render Free
 

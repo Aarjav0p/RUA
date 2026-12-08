@@ -57,6 +57,7 @@ export function App() {
   const [needsUnlock, setNeedsUnlock] = useState(
     () => getAccessToken() !== null || wasLoggedOut()
   );
+  const [unlockMessage, setUnlockMessage] = useState<string | null>(null);
   const [justUnlocked, setJustUnlocked] = useState(false);
   const [scatter, setScatter] = useState<ScatterSnapshot | null>(null);
   const [isSendingBeat, setIsSendingBeat] = useState(false);
@@ -120,6 +121,9 @@ export function App() {
       } catch (err) {
         if (!active) return;
         if (err instanceof ApiError && err.status === 401) {
+          if (session?.role === "guest") {
+            setUnlockMessage("This guest link has expired.");
+          }
           setNeedsUnlock(true);
           return;
         }
@@ -353,6 +357,9 @@ export function App() {
         });
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
+          if (session?.role === "guest") {
+            setUnlockMessage("This guest link has expired.");
+          }
           setNeedsUnlock(true);
           return;
         }
@@ -414,9 +421,11 @@ export function App() {
     return (
       <UnlockScreen
         onAuthenticated={handleAuthenticated}
+        message={unlockMessage}
         onScatter={setScatter}
         onExited={() => {
           setNeedsUnlock(false);
+          setUnlockMessage(null);
           setIsLoadingHistory(false);
           setJustUnlocked(true);
         }}

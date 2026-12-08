@@ -19,6 +19,7 @@ interface UnlockScreenProps {
   onAuthenticated: () => Promise<void>;
   onScatter: (snapshot: ScatterSnapshot) => void;
   onExited: () => void;
+  message?: string | null;
 }
 
 function usePrefersReducedMotion(): boolean {
@@ -40,6 +41,7 @@ export function UnlockScreen({
   onAuthenticated,
   onScatter,
   onExited,
+  message,
 }: UnlockScreenProps) {
   const reducedMotion = usePrefersReducedMotion();
   const sphereRef = useRef<DottedSphereHandle>(null);
@@ -49,7 +51,7 @@ export function UnlockScreen({
   const [token, setToken] = useState("");
   const [showToken, setShowToken] = useState(false);
   const [showForm, setShowForm] = useState(() => getAccessToken() === null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(message ?? null);
   const [isChecking, setIsChecking] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
 
