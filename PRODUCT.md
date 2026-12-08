@@ -4,7 +4,7 @@
 
 ## Platform
 
-Local web + terminal CLI.
+web
 
 ## Stack
 

@@ -149,6 +149,8 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
       let frame = 0;
       let isDark = false;
       let palette = buildPalette(true);
+      const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      let reducedMotion = motionQuery.matches;
 
       const applyTheme = (force = false) => {
         const dark = document.documentElement.classList.contains("dark");
@@ -188,6 +190,10 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
       };
 
       const themeObserver = new MutationObserver(() => applyTheme());
+      const handleMotionChange = (event: MediaQueryListEvent) => {
+        reducedMotion = event.matches;
+        dirty = true;
+      };
 
       snapshotBuilderRef.current = () => {
         const bounds = canvas.getBoundingClientRect();
@@ -227,7 +233,7 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
         const delta = lastFrame ? Math.min((time - lastFrame) / 1000, 0.05) : 1 / 60;
         lastFrame = time;
 
-        const isPaused = pausedRef.current;
+        const isPaused = pausedRef.current || reducedMotion;
         if (!isPaused) {
           angle += delta * 0.24;
         }
@@ -316,6 +322,7 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
         attributes: true,
         attributeFilter: ["class"],
       });
+      motionQuery.addEventListener("change", handleMotionChange);
 
       const resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(canvas);
@@ -333,6 +340,7 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
         snapshotBuilderRef.current = () => null;
         resizeObserver.disconnect();
         themeObserver.disconnect();
+        motionQuery.removeEventListener("change", handleMotionChange);
         canvas.removeEventListener("pointermove", trackPointer);
         canvas.removeEventListener("pointerdown", trackPointer);
         canvas.removeEventListener("pointerleave", releasePointer);

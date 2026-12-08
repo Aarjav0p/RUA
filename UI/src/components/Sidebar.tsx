@@ -161,7 +161,11 @@ export function Sidebar({
             data-state={signalState}
             aria-hidden="true"
           >
-            <DottedSphere dotCount={72} interactive={false} />
+            <DottedSphere
+              dotCount={72}
+              interactive={false}
+              paused={!ambientEnabled}
+            />
           </div>
         </Button>
         {showLabels ? (
@@ -229,6 +233,8 @@ export function Sidebar({
               label="Memory"
               showLabel={showLabels}
               active={memoryOpen}
+              ariaExpanded={memoryOpen}
+              controls="memory-drawer"
               buttonRef={memoryTriggerRef}
               onClick={() => {
                 onOpenMemory();
@@ -244,6 +250,8 @@ export function Sidebar({
               label="Guest access"
               showLabel={showLabels}
               active={guestAccessOpen}
+              ariaExpanded={guestAccessOpen}
+              controls="guest-access-panel"
               buttonRef={guestAccessTriggerRef}
               onClick={() => {
                 onOpenGuestAccess();
@@ -294,6 +302,7 @@ export function Sidebar({
           label="Thoughts"
           showLabel={showLabels}
           active={showThoughts}
+          ariaPressed={showThoughts}
           onClick={onToggleThoughts}
         />
         <SidebarItem
@@ -336,6 +345,9 @@ interface SidebarItemProps {
   label: string;
   showLabel: boolean;
   active?: boolean;
+  ariaExpanded?: boolean;
+  ariaPressed?: boolean;
+  controls?: string;
   onClick: () => void;
   buttonRef?: React.RefObject<HTMLButtonElement | null>;
 }
@@ -345,6 +357,9 @@ function SidebarItem({
   label,
   showLabel,
   active = false,
+  ariaExpanded,
+  ariaPressed,
+  controls,
   onClick,
   buttonRef,
 }: SidebarItemProps) {
@@ -356,7 +371,9 @@ function SidebarItem({
       data-active={active ? "true" : undefined}
       title={label}
       aria-label={showLabel ? undefined : label}
-      aria-current={active ? "true" : undefined}
+      aria-expanded={ariaExpanded}
+      aria-pressed={ariaPressed}
+      aria-controls={controls}
       className={cn(
         "flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm transition-colors motion-reduce:transition-none",
         "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
