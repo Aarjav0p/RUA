@@ -38,12 +38,38 @@ export interface ServerHealth {
   model: string;
   embedding_model: string;
   api_key_configured: boolean;
-  message_count: number;
-  fact_count: number;
+  message_count?: number;
+  fact_count?: number;
 }
 
 export interface ChatResponse {
   reply: string;
   thinking?: string | null;
   retrieved_facts: MemoryFact[];
+}
+
+export interface SessionInfo {
+  role: "owner" | "guest";
+  label?: string;
+  expires_at?: string;
+  remaining_seconds?: number;
+}
+
+export interface GuestTokenRecord {
+  id: number;
+  label: string;
+  token: string;
+  expires_at: string;
+  created_at: string;
+  remaining_seconds: number;
+}
+
+export interface GuestTokenListResponse {
+  tokens: GuestTokenRecord[];
+  server_now: string;
+}
+
+export interface GuestTokenCreateResponse {
+  token: string;
+  record: GuestTokenRecord;
 }

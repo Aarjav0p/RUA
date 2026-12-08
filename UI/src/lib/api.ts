@@ -1,8 +1,11 @@
 import type {
   ChatMessage,
   ChatResponse,
+  GuestTokenCreateResponse,
+  GuestTokenListResponse,
   MemorySnapshot,
   ServerHealth,
+  SessionInfo,
 } from "@/types";
 import { getAccessToken } from "@/lib/auth";
 
@@ -44,6 +47,30 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export async function fetchHealth(): Promise<ServerHealth> {
   return requestJson<ServerHealth>("/api/health");
+}
+
+export async function fetchSession(): Promise<SessionInfo> {
+  return requestJson<SessionInfo>("/api/session");
+}
+
+export async function fetchTokens(): Promise<GuestTokenListResponse> {
+  return requestJson<GuestTokenListResponse>("/api/tokens");
+}
+
+export async function createGuestToken(input: {
+  label?: string;
+  ttl_minutes?: number;
+}): Promise<GuestTokenCreateResponse> {
+  return requestJson<GuestTokenCreateResponse>("/api/tokens", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function revokeGuestToken(id: number): Promise<void> {
+  await requestJson<{ revoked: boolean }>(`/api/tokens/${id}`, {
+    method: "DELETE",
+  });
 }
 
 export async function fetchMessages(limit = 80): Promise<ChatMessage[]> {
