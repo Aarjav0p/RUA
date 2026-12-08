@@ -33,11 +33,27 @@ class FakeStore:
         return {"message_count": 1, "fact_count": 0}
 
 
+class FakeGuestAccessStore:
+    """No guest tokens resolve, so every non-owner token is unauthorized."""
+
+    @staticmethod
+    def hash_token(raw: str) -> str:
+        return "hash-of-unknown-token"
+
+    def find_live_by_hash(self, token_hash: str):
+        return None
+
+
 class AuthTests(unittest.TestCase):
     def setUp(self) -> None:
         store_patch = mock.patch.object(server_module, "memory_store", FakeStore())
         store_patch.start()
         self.addCleanup(store_patch.stop)
+        guest_patch = mock.patch.object(
+            server_module, "guest_access_store", FakeGuestAccessStore()
+        )
+        guest_patch.start()
+        self.addCleanup(guest_patch.stop)
 
     def _client(self, **environment: str):
         env = mock.patch.dict(os.environ, environment)
