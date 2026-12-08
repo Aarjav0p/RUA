@@ -54,14 +54,21 @@ function useCountdown(seconds: number): number {
 function TokenRow({
   token,
   onRevoke,
+  onExpired,
 }: {
   token: GuestTokenRecord;
   onRevoke: (id: number) => void;
+  onExpired: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const remaining = useCountdown(token.remaining_seconds);
   const raw = token.token || getRawToken(token.id);
+
+  useEffect(() => {
+    if (remaining > 0 || token.remaining_seconds <= 0) return;
+    onExpired();
+  }, [onExpired, remaining, token.remaining_seconds]);
 
   async function handleCopy() {
     if (!raw) return;
@@ -179,6 +186,10 @@ export function GuestAccessPanel({ open, onClose }: GuestAccessPanelProps) {
       setIsLoading(false);
     }
   }, []);
+
+  const handleExpired = useCallback(() => {
+    void loadTokens();
+  }, [loadTokens]);
 
   useEffect(() => {
     if (!open) return;
@@ -364,7 +375,12 @@ export function GuestAccessPanel({ open, onClose }: GuestAccessPanelProps) {
           ) : (
             <ul className="space-y-2">
               {tokens.map((token) => (
-                <TokenRow key={token.id} token={token} onRevoke={handleRevoke} />
+                <TokenRow
+                  key={token.id}
+                  token={token}
+                  onRevoke={handleRevoke}
+                  onExpired={handleExpired}
+                />
               ))}
             </ul>
           )}

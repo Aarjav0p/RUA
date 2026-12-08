@@ -3,18 +3,23 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { RefObject } from "react";
 
 interface HeaderBarProps {
   status: "online" | "offline";
   isThinking: boolean;
-  sidebarExpanded: boolean;
+  sidebarOpen: boolean;
+  isDesktop: boolean;
+  toggleRef: RefObject<HTMLButtonElement | null>;
   onToggleSidebar: () => void;
 }
 
 export function HeaderBar({
   status,
   isThinking,
-  sidebarExpanded,
+  sidebarOpen,
+  isDesktop,
+  toggleRef,
   onToggleSidebar,
 }: HeaderBarProps) {
   const statusLabel =
@@ -30,6 +35,13 @@ export function HeaderBar({
       : isThinking
         ? "bg-[var(--status-thinking)] motion-safe:animate-pulse"
         : "bg-[var(--status-online)]";
+  const sidebarAction = sidebarOpen
+    ? isDesktop
+      ? "Collapse sidebar"
+      : "Close sidebar"
+    : isDesktop
+      ? "Expand sidebar"
+      : "Open sidebar";
 
   return (
     <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-2 px-2 sm:px-5">
@@ -37,14 +49,15 @@ export function HeaderBar({
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <Button
+          ref={toggleRef}
           type="button"
           variant="ghost"
           size="icon"
           onClick={onToggleSidebar}
-          aria-expanded={sidebarExpanded}
+          aria-expanded={sidebarOpen}
           aria-controls="rua-sidebar"
-          aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
-          title={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+          aria-label={sidebarAction}
+          title={sidebarAction}
           className="h-11 w-9 sm:w-11"
         >
           <PanelLeft className="h-4 w-4" aria-hidden="true" />

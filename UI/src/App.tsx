@@ -64,6 +64,7 @@ export function App() {
   const [ambientPulse, setAmbientPulse] = useState<AmbientPulseEvent | null>(
     null
   );
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
   const pulseSeqRef = useRef(0);
   const refreshTimerRef = useRef<number | null>(null);
   const sendingTimerRef = useRef<number | null>(null);
@@ -186,6 +187,11 @@ export function App() {
     clearAccessToken();
     setScatter(null);
     setNeedsUnlock(true);
+  }, []);
+
+  const closeMobileSidebar = useCallback(() => {
+    setSidebarMobileOpen(false);
+    window.setTimeout(() => sidebarToggleRef.current?.focus(), 0);
   }, []);
 
   useEffect(() => {
@@ -459,7 +465,7 @@ export function App() {
           collapsed={sidebarCollapsed}
           onToggle={toggleSidebar}
           mobileOpen={sidebarMobileOpen}
-          onMobileClose={() => setSidebarMobileOpen(false)}
+          onMobileClose={closeMobileSidebar}
           session={session}
           memoryOpen={drawerOpen}
           onOpenMemory={handleToggleDrawer}
@@ -482,7 +488,9 @@ export function App() {
           <HeaderBar
             status={serverStatus}
             isThinking={isThinking}
-            sidebarExpanded={isDesktop && !sidebarCollapsed}
+            sidebarOpen={isDesktop ? !sidebarCollapsed : sidebarMobileOpen}
+            isDesktop={isDesktop}
+            toggleRef={sidebarToggleRef}
             onToggleSidebar={() => {
               if (isDesktop) {
                 toggleSidebar();

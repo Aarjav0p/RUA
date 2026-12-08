@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Brain,
   Database,
@@ -64,7 +64,7 @@ function useCountdown(seconds: number | undefined): number {
       setRemaining((previous) => (previous > 0 ? previous - 1 : 0));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [remaining]);
+  }, []);
 
   return remaining;
 }
@@ -88,9 +88,11 @@ export function Sidebar({
   onLogout,
 }: SidebarProps) {
   const isDesktop = useIsDesktop();
-  const toggleRef = useRef<HTMLButtonElement>(null);
   const isGuest = session?.role === "guest";
   const isExpanded = isDesktop && !collapsed;
+  const guestRemaining = useCountdown(
+    session?.role === "guest" ? session.remaining_seconds : undefined
+  );
 
   useEffect(() => {
     if (isDesktop) return;
@@ -105,10 +107,7 @@ export function Sidebar({
 
   useEffect(() => {
     if (isDesktop) return;
-    if (!mobileOpen) {
-      toggleRef.current?.focus();
-      return;
-    }
+    if (!mobileOpen) return;
     const firstFocusable = document.querySelector<HTMLElement>(
       "#rua-sidebar button, #rua-sidebar a"
     );
@@ -128,15 +127,32 @@ export function Sidebar({
     >
       <div className="flex h-14 shrink-0 items-center gap-2 px-3">
         <Button
-          ref={toggleRef}
           type="button"
           variant="ghost"
           size="icon"
-          onClick={onToggle}
-          aria-expanded={isExpanded}
+          onClick={() => {
+            if (isDesktop) {
+              onToggle();
+            } else {
+              onMobileClose();
+            }
+          }}
+          aria-expanded={isDesktop ? isExpanded : true}
           aria-controls="rua-sidebar"
-          aria-label={showLabels ? "Collapse sidebar" : "Expand sidebar"}
-          title={showLabels ? "Collapse sidebar" : "Expand sidebar"}
+          aria-label={
+            isDesktop
+              ? showLabels
+                ? "Collapse sidebar"
+                : "Expand sidebar"
+              : "Close sidebar"
+          }
+          title={
+            isDesktop
+              ? showLabels
+                ? "Collapse sidebar"
+                : "Expand sidebar"
+              : "Close sidebar"
+          }
           className="h-11 w-11"
         >
           <div className="h-7 w-7" aria-hidden="true">
@@ -169,7 +185,7 @@ export function Sidebar({
                 {session?.label ?? "Guest"}
               </p>
               <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
-                {formatCountdown(useCountdown(session?.remaining_seconds))}
+                {formatCountdown(guestRemaining)}
               </p>
             </div>
           </div>
@@ -260,14 +276,12 @@ export function Sidebar({
           active={showThoughts}
           onClick={onToggleThoughts}
         />
-        {!isGuest ? (
-          <SidebarItem
-            icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-            label="Log out"
-            showLabel={showLabels}
-            onClick={onLogout}
-          />
-        ) : null}
+        <SidebarItem
+          icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+          label="Log out"
+          showLabel={showLabels}
+          onClick={onLogout}
+        />
       </div>
     </div>
   );
