@@ -13,6 +13,7 @@ interface ModalFocusOptions {
   open: boolean;
   onClose: () => void;
   closeOnEscape?: boolean;
+  trapFocus?: boolean;
   containerRef: RefObject<HTMLElement | null>;
   initialFocusRef?: RefObject<HTMLElement | null>;
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -22,12 +23,15 @@ export function useModalFocus({
   open,
   onClose,
   closeOnEscape = true,
+  trapFocus = true,
   containerRef,
   initialFocusRef,
   returnFocusRef,
 }: ModalFocusOptions) {
   const closeOnEscapeRef = useRef(closeOnEscape);
+  const trapFocusRef = useRef(trapFocus);
   closeOnEscapeRef.current = closeOnEscape;
+  trapFocusRef.current = trapFocus;
 
   useEffect(() => {
     if (!open) return;
@@ -47,7 +51,7 @@ export function useModalFocus({
         onClose();
         return;
       }
-      if (event.key !== "Tab") return;
+      if (event.key !== "Tab" || !trapFocusRef.current) return;
 
       const container = containerRef.current;
       if (!container) return;

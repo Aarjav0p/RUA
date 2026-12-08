@@ -110,6 +110,7 @@ export function Sidebar({
     open: !isDesktop && mobileOpen,
     onClose: onMobileClose,
     closeOnEscape: !guestAccessOpen,
+    trapFocus: !guestAccessOpen,
     containerRef: mobilePanelRef,
     initialFocusRef: mobileCloseRef,
     returnFocusRef,
@@ -329,6 +330,7 @@ export function Sidebar({
           role="dialog"
           aria-modal="true"
           aria-label="Navigation"
+          inert={guestAccessOpen || undefined}
           className="rua-drawer-enter fixed inset-y-0 left-0 z-50"
         >
           {panel}
