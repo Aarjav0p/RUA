@@ -116,7 +116,7 @@ export function UnlockScreen({
           aria-label={
             isPaused ? "Resume sphere animation" : "Pause sphere animation"
           }
-          className="absolute top-3 right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="absolute top-3 right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-card/65 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           {isPaused ? (
             <Play className="h-4 w-4" aria-hidden="true" />
@@ -127,7 +127,7 @@ export function UnlockScreen({
       ) : null}
 
       <div className="relative z-10 flex w-full max-w-md flex-col items-center">
-        <div className="relative w-[min(74vmin,440px)] max-w-full">
+        <div className="rua-unlock-threshold relative w-[min(74vmin,440px)] max-w-full">
           <div className="aspect-square w-full">
             <DottedSphere
               ref={sphereRef}
@@ -139,11 +139,11 @@ export function UnlockScreen({
           </p>
         </div>
 
-        <div className="mt-9 w-full max-w-sm">
+        <div className="rua-unlock-console mt-9 w-full max-w-sm rounded-2xl border border-border/75 bg-card/55 p-4 shadow-[0_24px_70px_-48px_rgba(0,0,0,0.9)] backdrop-blur-md sm:p-5">
           <div className="mb-5 space-y-1.5 text-center">
             <h1 className="text-lg font-semibold">Access token required</h1>
             <p className="text-sm text-muted-foreground">
-              Unlock the assistant to continue.
+              Authenticate to bring RUA online.
             </p>
           </div>
 
@@ -164,7 +164,7 @@ export function UnlockScreen({
                     setShowForm(true);
                     setError(null);
                   }}
-                  className="rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="min-h-11 rounded-md px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   Use a different token
                 </button>
@@ -235,7 +235,7 @@ export function UnlockScreen({
                       setShowForm(false);
                       setError(null);
                     }}
-                    className="rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="min-h-11 rounded-md px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     Use saved token instead
                   </button>

@@ -232,6 +232,38 @@
   opacity: 1;
 }
 
+.rua-unlock-threshold::after {
+  position: absolute;
+  inset: 12% 18% auto;
+  z-index: -1;
+  height: 42%;
+  border-radius: 50%;
+  content: "";
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--primary) 14%, transparent),
+    transparent 68%
+  );
+  filter: blur(18px);
+}
+
+.rua-unlock-console {
+  position: relative;
+}
+
+.rua-unlock-console::before {
+  position: absolute;
+  inset: -1px 20% auto;
+  height: 1px;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--primary-soft) 78%, transparent),
+    transparent
+  );
+}
+
 .rua-signal-mark {
   position: relative;
   display: grid;
