@@ -402,7 +402,8 @@ export function App() {
   }
 
   const serverStatus = health?.status ?? "online";
-  const mobileModalOpen = drawerOpen && !isDesktop;
+  const mobileModalOpen =
+    !isDesktop && (drawerOpen || sidebarMobileOpen || guestAccessOpen);
   const latestMessage = messages[messages.length - 1];
   const ambientPhase: AmbientPhase =
     serverStatus === "offline"
