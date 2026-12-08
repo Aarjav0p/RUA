@@ -1,90 +1,21 @@
-import { Brain, Database, LogOut, Moon, Sun } from "lucide-react";
+﻿import { PanelLeft } from "lucide-react";
 
-import { DottedSphere } from "@/components/DottedSphere";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { ColorScheme } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
 
 interface HeaderBarProps {
   status: "online" | "offline";
   isThinking: boolean;
-  scheme: ColorScheme;
-  onToggleTheme: () => void;
-  ambientEnabled: boolean;
-  onToggleAmbient: () => void;
-  showThoughts: boolean;
-  onToggleThoughts: () => void;
-  drawerOpen: boolean;
-  onToggleDrawer: () => void;
-  factCount: number;
-  onLogout: () => void;
-}
-
-function AmbientMotionIcon({ active }: { active: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      className="h-4 w-4"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle
-        cx="8"
-        cy="10"
-        r="5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className={cn(
-          "transition-colors",
-          active ? "text-[var(--primary-soft)]" : "text-muted-foreground"
-        )}
-      />
-      <circle
-        cx="12.5"
-        cy="10"
-        r="4.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className={cn(
-          "transition-colors",
-          active ? "text-[var(--accent-orange)]" : "text-muted-foreground/60"
-        )}
-      />
-      {!active && (
-        <path
-          d="M4 16L16 4"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          className="text-muted-foreground"
-        />
-      )}
-    </svg>
-  );
-}
-
-function RuaEmblem({ paused }: { paused: boolean }) {
-  return (
-    <div className="h-7 w-7 shrink-0" aria-hidden="true">
-      <DottedSphere dotCount={72} interactive={false} paused={paused} />
-    </div>
-  );
+  sidebarExpanded: boolean;
+  onToggleSidebar: () => void;
 }
 
 export function HeaderBar({
   status,
   isThinking,
-  scheme,
-  onToggleTheme,
-  ambientEnabled,
-  onToggleAmbient,
-  showThoughts,
-  onToggleThoughts,
-  drawerOpen,
-  onToggleDrawer,
-  factCount,
-  onLogout,
+  sidebarExpanded,
+  onToggleSidebar,
 }: HeaderBarProps) {
   const statusLabel =
     status === "offline"
@@ -101,18 +32,31 @@ export function HeaderBar({
         : "bg-[var(--status-online)]";
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card/82 px-2 backdrop-blur-md sm:px-5">
+    <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-2 px-2 sm:px-5">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-border/70 to-transparent" aria-hidden="true" />
+
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          <RuaEmblem paused={!ambientEnabled} />
-          <div className="flex items-baseline gap-2">
-            <span className="text-sm font-semibold tracking-[0.12em] text-foreground sm:tracking-[0.14em]">
-              RUA
-            </span>
-            <span className="hidden text-xs text-muted-foreground sm:inline">
-              Personal Aide
-            </span>
-          </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onToggleSidebar}
+          aria-expanded={sidebarExpanded}
+          aria-controls="rua-sidebar"
+          aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+          title={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+          className="h-11 w-9 sm:w-11"
+        >
+          <PanelLeft className="h-4 w-4" aria-hidden="true" />
+        </Button>
+
+        <div className="flex items-baseline gap-2">
+          <span className="text-sm font-semibold tracking-[0.12em] text-foreground sm:tracking-[0.14em]">
+            RUA
+          </span>
+          <span className="hidden text-xs text-muted-foreground sm:inline">
+            Personal Aide
+          </span>
         </div>
 
         <Badge
@@ -133,104 +77,6 @@ export function HeaderBar({
             {statusLabel}
           </span>
         </Badge>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-0 sm:gap-2">
-        <Button
-          id="ambient-motion-toggle"
-          type="button"
-          variant={ambientEnabled ? "ghost" : "outline"}
-          size="icon"
-          onClick={onToggleAmbient}
-          aria-pressed={ambientEnabled}
-          aria-label="Ambient background motion"
-          title={
-            ambientEnabled
-              ? "Pause ambient background motion"
-              : "Resume ambient background motion"
-          }
-          className="h-11 w-9 sm:w-11"
-        >
-          <AmbientMotionIcon active={ambientEnabled} />
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onToggleTheme}
-          aria-label={
-            scheme === "dark" ? "Switch to light mode" : "Switch to dark mode"
-          }
-          title={scheme === "dark" ? "Light mode" : "Dark mode"}
-          className="h-11 w-9 sm:w-11"
-        >
-          {scheme === "dark" ? (
-            <Sun className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Moon className="h-4 w-4" aria-hidden="true" />
-          )}
-        </Button>
-
-        <Button
-          type="button"
-          variant={showThoughts ? "secondary" : "outline"}
-          onClick={onToggleThoughts}
-          aria-pressed={showThoughts}
-          aria-label={
-            showThoughts
-              ? "Collapse all chain of thought blocks"
-              : "Expand all chain of thought blocks"
-          }
-          title={
-            showThoughts
-              ? "Thoughts expanded (click to collapse all)"
-              : "Thoughts collapsed (click to expand all)"
-          }
-          className="h-11 w-9 px-0 sm:w-auto sm:gap-2 sm:px-3"
-        >
-          <Brain
-            className={cn(
-              "h-4 w-4",
-              showThoughts
-                ? "text-[var(--primary-soft)]"
-                : "text-muted-foreground"
-            )}
-            aria-hidden="true"
-          />
-          <span className="hidden text-xs font-medium sm:inline">Thoughts</span>
-        </Button>
-
-        <Button
-          type="button"
-          variant={drawerOpen ? "secondary" : "outline"}
-          onClick={onToggleDrawer}
-          aria-expanded={drawerOpen}
-          aria-controls="memory-drawer"
-          aria-label="Toggle Memory Inspector"
-          className="h-11 gap-1 px-2 sm:gap-2 sm:px-3"
-        >
-          <Database
-            className="h-4 w-4 text-[var(--accent-orange)]"
-            aria-hidden="true"
-          />
-          <span className="hidden text-xs font-medium sm:inline">Memory</span>
-          <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-xs leading-none text-muted-foreground tabular-nums">
-            {factCount}
-          </span>
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onLogout}
-          aria-label="Log out"
-          title="Log out and require the access token again"
-          className="h-11 w-9 sm:w-11"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-        </Button>
       </div>
     </header>
   );

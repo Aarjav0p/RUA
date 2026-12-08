@@ -60,7 +60,7 @@ export function Composer({
   }
 
   return (
-    <div className="shrink-0 border-t border-border bg-background/80 backdrop-blur-md px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-4">
+    <div className="shrink-0 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-4">
       <div className="mx-auto w-full max-w-3xl">
         {isOffline && (
           <div
@@ -78,7 +78,7 @@ export function Composer({
 
         <form
           onSubmit={handleSubmit}
-          className="flex items-end gap-2 rounded-2xl border border-input bg-card/90 p-2 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25"
+          className="flex items-end gap-2 rounded-2xl border border-input bg-card/40 p-2 backdrop-blur transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25"
         >
           <label htmlFor="rua-prompt-input" className="sr-only">
             Message RUA
@@ -106,7 +106,7 @@ export function Composer({
           </Button>
         </form>
 
-        <div className="mt-1.5 flex items-center justify-between px-1 text-xs text-muted-foreground">
+        <div className="mt-1.5 flex items-center justify-between px-1 text-xs text-muted-foreground/70">
           <span className="hidden sm:inline">
             Enter to send · Shift + Enter for new line
           </span>

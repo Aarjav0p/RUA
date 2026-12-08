@@ -8,13 +8,16 @@ import {
 } from "@/components/AmbientBackdrop";
 import { ChatMessageList } from "@/components/ChatMessageList";
 import { Composer } from "@/components/Composer";
+import { GuestAccessPanel } from "@/components/GuestAccessPanel";
 import { HeaderBar } from "@/components/HeaderBar";
 import { MemoryDrawer } from "@/components/MemoryDrawer";
 import { ScatterOverlay } from "@/components/ScatterOverlay";
+import { Sidebar } from "@/components/Sidebar";
 import { UnlockScreen } from "@/components/UnlockScreen";
 import type { ScatterSnapshot } from "@/components/DottedSphere";
 import { useAmbientMotion } from "@/hooks/useAmbientMotion";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { useSidebar } from "@/hooks/useSidebar";
 import { useTheme } from "@/hooks/useTheme";
 import {
   ApiError,
@@ -22,16 +25,26 @@ import {
   fetchHealth,
   fetchMemory,
   fetchMessages,
+  fetchSession,
   streamMessage,
 } from "@/lib/api";
 import { clearAccessToken, getAccessToken, wasLoggedOut } from "@/lib/auth";
-import type { ChatMessage, MemorySnapshot, ServerHealth } from "@/types";
+import type {
+  ChatMessage,
+  MemorySnapshot,
+  ServerHealth,
+  SessionInfo,
+} from "@/types";
 
 export function App() {
   const { scheme, toggleTheme } = useTheme();
   const { ambientEnabled, toggleAmbientMotion, isPageVisible } =
     useAmbientMotion();
   const isDesktop = useIsDesktop();
+  const { collapsed: sidebarCollapsed, toggle: toggleSidebar } = useSidebar();
+  const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
+  const [guestAccessOpen, setGuestAccessOpen] = useState(false);
+  const [session, setSession] = useState<SessionInfo | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
@@ -92,12 +105,15 @@ export function App() {
 
     async function bootstrap() {
       try {
+        const sessionData = await fetchSession();
+        const isGuest = sessionData.role === "guest";
         const [healthData, historyMessages, memoryData] = await Promise.all([
           fetchHealth(),
           fetchMessages(),
-          fetchMemory(),
+          isGuest ? Promise.resolve(null) : fetchMemory(),
         ]);
         if (!active) return;
+        setSession(sessionData);
         setHealth(healthData);
         setMessages(historyMessages);
         setMemory(memoryData);
@@ -139,11 +155,14 @@ export function App() {
   }, []);
 
   const handleAuthenticated = useCallback(async () => {
+    const sessionData = await fetchSession();
+    const isGuest = sessionData.role === "guest";
     const [healthData, historyMessages, memoryData] = await Promise.all([
       fetchHealth(),
       fetchMessages(),
-      fetchMemory(),
+      isGuest ? Promise.resolve(null) : fetchMemory(),
     ]);
+    setSession(sessionData);
     setHealth(healthData);
     setMessages(historyMessages);
     setMemory(memoryData);
@@ -376,7 +395,6 @@ export function App() {
   }
 
   const serverStatus = health?.status ?? "online";
-  const factCount = memory?.facts.length ?? health?.fact_count ?? 0;
   const mobileModalOpen = drawerOpen && !isDesktop;
   const latestMessage = messages[messages.length - 1];
   const ambientPhase: AmbientPhase =
@@ -426,32 +444,44 @@ export function App() {
         Skip to chat
       </a>
 
-      <div
-        className="relative z-10 shrink-0"
-        inert={mobileModalOpen || undefined}
-      >
-        <HeaderBar
-          status={serverStatus}
-          isThinking={isThinking}
+      <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggle={toggleSidebar}
+          mobileOpen={sidebarMobileOpen}
+          onMobileClose={() => setSidebarMobileOpen(false)}
+          session={session}
+          memoryOpen={drawerOpen}
+          onOpenMemory={handleToggleDrawer}
+          guestAccessOpen={guestAccessOpen}
+          onOpenGuestAccess={() => setGuestAccessOpen(true)}
           scheme={scheme}
           onToggleTheme={handleToggleTheme}
           ambientEnabled={ambientEnabled}
           onToggleAmbient={toggleAmbientMotion}
           showThoughts={showThoughts}
           onToggleThoughts={() => setShowThoughts((prev) => !prev)}
-          drawerOpen={drawerOpen}
-          onToggleDrawer={handleToggleDrawer}
-          factCount={factCount}
           onLogout={handleLogout}
         />
-      </div>
 
-      <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
         <main
           id="main-chat"
           inert={mobileModalOpen || undefined}
           className="flex min-w-0 flex-1 flex-col"
         >
+          <HeaderBar
+            status={serverStatus}
+            isThinking={isThinking}
+            sidebarExpanded={isDesktop && !sidebarCollapsed}
+            onToggleSidebar={() => {
+              if (isDesktop) {
+                toggleSidebar();
+              } else {
+                setSidebarMobileOpen((open) => !open);
+              }
+            }}
+          />
+
           <ChatMessageList
             messages={messages}
             isLoadingHistory={isLoadingHistory}
@@ -469,17 +499,26 @@ export function App() {
           />
         </main>
 
-        <MemoryDrawer
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          memory={memory}
-          health={health}
-          isLoading={isLoadingMemory}
-          onRefresh={(query) =>
-            loadMemory({ query, includeRetrieval: true, pulseOnLoad: true })
-          }
-          onClear={handleClearMemory}
-        />
+        {session?.role !== "guest" ? (
+          <MemoryDrawer
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            memory={memory}
+            health={health}
+            isLoading={isLoadingMemory}
+            onRefresh={(query) =>
+              loadMemory({ query, includeRetrieval: true, pulseOnLoad: true })
+            }
+            onClear={handleClearMemory}
+          />
+        ) : null}
+
+        {session?.role === "owner" ? (
+          <GuestAccessPanel
+            open={guestAccessOpen}
+            onClose={() => setGuestAccessOpen(false)}
+          />
+        ) : null}
       </div>
 
       {scatter ? (
