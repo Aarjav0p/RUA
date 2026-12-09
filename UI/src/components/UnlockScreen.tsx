@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Eye, EyeOff, Pause, Play } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import {
@@ -53,7 +53,6 @@ export function UnlockScreen({
   const [showForm, setShowForm] = useState(() => getAccessToken() === null);
   const [error, setError] = useState<string | null>(message ?? null);
   const [isChecking, setIsChecking] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
 
   async function unlock(candidate: string) {
     const value = candidate.trim();
@@ -106,34 +105,13 @@ export function UnlockScreen({
         phase="idle"
         pulse={null}
         drawerOpen={false}
-        ambientEnabled={!isPaused && !reducedMotion}
       />
-
-      {!reducedMotion ? (
-        <button
-          type="button"
-          onClick={() => setIsPaused((current) => !current)}
-          aria-label={
-            isPaused ? "Resume sphere animation" : "Pause sphere animation"
-          }
-          className="absolute top-3 right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-card/65 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          {isPaused ? (
-            <Play className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Pause className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
-      ) : null}
 
       <div className="relative z-10 flex min-h-0 w-full max-w-md flex-1 flex-col items-center gap-3 sm:gap-5">
         <div className="rua-unlock-stage relative flex min-h-0 w-full flex-1 items-center justify-center">
           <div className="rua-unlock-threshold relative">
             <div className="aspect-square w-full">
-              <DottedSphere
-                ref={sphereRef}
-                paused={isPaused || reducedMotion}
-              />
+              <DottedSphere ref={sphereRef} />
             </div>
             <p className="-mt-8 pl-[0.4em] text-center font-mono text-3xl font-semibold tracking-[0.4em] text-foreground uppercase sm:-mt-14 sm:text-4xl">
               RUA

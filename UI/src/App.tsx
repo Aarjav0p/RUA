@@ -15,7 +15,6 @@ import { ScatterOverlay } from "@/components/ScatterOverlay";
 import { Sidebar } from "@/components/Sidebar";
 import { UnlockScreen } from "@/components/UnlockScreen";
 import type { ScatterSnapshot } from "@/components/DottedSphere";
-import { useAmbientMotion } from "@/hooks/useAmbientMotion";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useSidebar } from "@/hooks/useSidebar";
 import { useTheme } from "@/hooks/useTheme";
@@ -38,8 +37,6 @@ import type {
 
 export function App() {
   const { scheme, toggleTheme } = useTheme();
-  const { ambientEnabled, toggleAmbientMotion, isPageVisible } =
-    useAmbientMotion();
   const isDesktop = useIsDesktop();
   const { collapsed: sidebarCollapsed, toggle: toggleSidebar } = useSidebar();
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
@@ -459,7 +456,6 @@ export function App() {
         phase={ambientPhase}
         pulse={ambientPulse}
         drawerOpen={drawerOpen}
-        ambientEnabled={ambientEnabled && isPageVisible}
       />
 
       <a
@@ -482,8 +478,6 @@ export function App() {
           guestAccessOpen={guestAccessOpen}
           onOpenGuestAccess={() => setGuestAccessOpen(true)}
           guestAccessTriggerRef={guestAccessTriggerRef}
-          ambientEnabled={ambientEnabled}
-          onToggleAmbient={toggleAmbientMotion}
           showThoughts={showThoughts}
           onToggleThoughts={() => setShowThoughts((prev) => !prev)}
           signalState={
@@ -517,7 +511,6 @@ export function App() {
             scheme={scheme}
             onToggleTheme={handleToggleTheme}
             onLogout={handleLogout}
-            ambientEnabled={ambientEnabled}
           />
 
           <ChatMessageList

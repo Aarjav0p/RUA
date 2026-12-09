@@ -4,8 +4,6 @@ import {
   Database,
   KeyRound,
   MessageSquare,
-  Pause,
-  Play,
   X,
 } from "lucide-react";
 
@@ -29,8 +27,6 @@ interface SidebarProps {
   guestAccessOpen: boolean;
   onOpenGuestAccess: () => void;
   guestAccessTriggerRef: React.RefObject<HTMLButtonElement | null>;
-  ambientEnabled: boolean;
-  onToggleAmbient: () => void;
   showThoughts: boolean;
   onToggleThoughts: () => void;
   signalState: "online" | "thinking" | "offline";
@@ -80,8 +76,6 @@ export function Sidebar({
   guestAccessOpen,
   onOpenGuestAccess,
   guestAccessTriggerRef,
-  ambientEnabled,
-  onToggleAmbient,
   showThoughts,
   onToggleThoughts,
   signalState,
@@ -161,7 +155,6 @@ export function Sidebar({
             <DottedSphere
               dotCount={72}
               interactive={false}
-              paused={!ambientEnabled}
             />
           </div>
         </Button>
@@ -275,19 +268,6 @@ export function Sidebar({
           isCollapsed ? "items-center px-0" : "px-2"
         )}
       >
-        <SidebarItem
-          icon={
-            ambientEnabled ? (
-              <Pause className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Play className="h-4 w-4" aria-hidden="true" />
-            )
-          }
-          label={ambientEnabled ? "Pause ambience" : "Resume ambience"}
-          showLabel={showLabels}
-          active={ambientEnabled}
-          onClick={onToggleAmbient}
-        />
         <SidebarItem
           icon={
             <Brain

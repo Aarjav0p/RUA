@@ -981,8 +981,4 @@ button[data-active="true"]::before {
     animation: rua-aura-thinking-breathe 3.6s ease-in-out infinite;
   }
 
-  .rua-ambient-root[data-motion="paused"] .rua-aura-drift,
-  .rua-ambient-root[data-motion="paused"] .rua-aura-breathe {
-    animation-play-state: paused;
-  }
 }

@@ -17,7 +17,6 @@ interface HeaderBarProps {
   scheme: ColorScheme;
   onToggleTheme: () => void;
   onLogout: () => void;
-  ambientEnabled: boolean;
 }
 
 export function HeaderBar({
@@ -30,7 +29,6 @@ export function HeaderBar({
   scheme,
   onToggleTheme,
   onLogout,
-  ambientEnabled,
 }: HeaderBarProps) {
   const statusLabel =
     status === "offline"
@@ -88,7 +86,6 @@ export function HeaderBar({
             <DottedSphere
               dotCount={72}
               interactive={false}
-              paused={!ambientEnabled}
             />
           </div>
         ) : null}

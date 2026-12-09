@@ -24,7 +24,6 @@ export interface DottedSphereHandle {
 }
 
 interface DottedSphereProps {
-  paused?: boolean;
   dotCount?: number;
   interactive?: boolean;
 }
@@ -112,15 +111,12 @@ function dotScale(radius: number): number {
 
 export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
   function DottedSphere(
-    { paused = false, dotCount = DOT_COUNT, interactive = true },
+    { dotCount = DOT_COUNT, interactive = true },
     ref
   ) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const [dots] = useState(() => createDots(dotCount));
-    const pausedRef = useRef(paused);
     const snapshotBuilderRef = useRef<() => ScatterSnapshot | null>(() => null);
-
-    pausedRef.current = paused;
 
     useImperativeHandle(
       ref,
@@ -145,7 +141,6 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
       let centerY = 0;
       let angle = 0.6;
       let lastFrame = 0;
-      let dirty = true;
       let frame = 0;
       let isDark = false;
       let palette = buildPalette(true);
@@ -157,7 +152,6 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
         if (!force && dark === isDark) return;
         isDark = dark;
         palette = buildPalette(isDark);
-        dirty = true;
       };
 
       applyTheme(true);
@@ -175,7 +169,6 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
         centerX = width / 2;
         centerY = height / 2;
         radius = Math.min(width, height) * 0.36;
-        dirty = true;
       };
 
       const trackPointer = (event: PointerEvent) => {
@@ -192,7 +185,6 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
       const themeObserver = new MutationObserver(() => applyTheme());
       const handleMotionChange = (event: MediaQueryListEvent) => {
         reducedMotion = event.matches;
-        dirty = true;
       };
 
       snapshotBuilderRef.current = () => {
@@ -233,8 +225,7 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
         const delta = lastFrame ? Math.min((time - lastFrame) / 1000, 0.05) : 1 / 60;
         lastFrame = time;
 
-        const isPaused = pausedRef.current || reducedMotion;
-        if (!isPaused) {
+        if (!reducedMotion) {
           angle += delta * 0.24;
         }
 
@@ -262,7 +253,7 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
           const dotRadius =
             (1.05 + 1.35 * Math.pow(edge, 1.5)) * dotScale(radius) * dot.size;
 
-          if (!isPaused) {
+          if (!reducedMotion) {
             let forceX = 0;
             let forceY = 0;
 
@@ -310,10 +301,6 @@ export const DottedSphere = forwardRef<DottedSphereHandle, DottedSphereProps>(
 
       const tick = (time: number) => {
         frame = requestAnimationFrame(tick);
-
-        if (pausedRef.current && !dirty) return;
-
-        dirty = false;
         draw(time);
       };
 

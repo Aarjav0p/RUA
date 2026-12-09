@@ -24,7 +24,6 @@ interface AmbientBackdropProps {
   phase: AmbientPhase;
   pulse: AmbientPulseEvent | null;
   drawerOpen: boolean;
-  ambientEnabled: boolean;
 }
 
 interface PulseChannelRefs {
@@ -195,18 +194,12 @@ export function AmbientBackdrop({
   phase,
   pulse,
   drawerOpen,
-  ambientEnabled,
 }: AmbientBackdropProps) {
   const sendRef = useRef<HTMLDivElement>(null);
   const horizonRef = useRef<HTMLDivElement>(null);
   const memoryRef = useRef<HTMLDivElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const activeAnimationsRef = useRef(new WeakMap<HTMLDivElement, Animation>());
-  const ambientEnabledRef = useRef(ambientEnabled);
-
-  useEffect(() => {
-    ambientEnabledRef.current = ambientEnabled;
-  }, [ambientEnabled]);
 
   useEffect(() => {
     const map = activeAnimationsRef.current;
@@ -231,9 +224,7 @@ export function AmbientBackdrop({
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const reducedMotion = Boolean(
-      prefersReduced || !ambientEnabledRef.current
-    );
+    const reducedMotion = Boolean(prefersReduced);
 
     const channels = {
       send: sendRef,
@@ -260,7 +251,6 @@ export function AmbientBackdrop({
       data-ambient-backdrop=""
       data-phase={phase}
       data-drawer={drawerOpen ? "open" : "closed"}
-      data-motion={ambientEnabled ? "active" : "paused"}
       className="rua-ambient-root"
     >
       {/* Continuous ambient sphere-palette atmospheric fields */}
