@@ -232,6 +232,21 @@
   opacity: 1;
 }
 
+.rua-unlock-stage {
+  container-type: size;
+}
+
+.rua-unlock-threshold {
+  width: min(74vmin, 440px);
+  max-width: 100%;
+}
+
+@supports (width: 1cqw) {
+  .rua-unlock-threshold {
+    width: min(100cqw, 100cqh, 440px);
+  }
+}
+
 .rua-unlock-threshold::after {
   position: absolute;
   inset: 12% 18% auto;

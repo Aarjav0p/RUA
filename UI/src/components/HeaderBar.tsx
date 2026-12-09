@@ -1,7 +1,9 @@
-﻿import { PanelLeft } from "lucide-react";
+﻿import { LogOut, Moon, PanelLeft, Sun } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DottedSphere } from "@/components/DottedSphere";
+import type { ColorScheme } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
 import type { RefObject } from "react";
 
@@ -12,6 +14,10 @@ interface HeaderBarProps {
   isDesktop: boolean;
   toggleRef: RefObject<HTMLButtonElement | null>;
   onToggleSidebar: () => void;
+  scheme: ColorScheme;
+  onToggleTheme: () => void;
+  onLogout: () => void;
+  ambientEnabled: boolean;
 }
 
 export function HeaderBar({
@@ -21,6 +27,10 @@ export function HeaderBar({
   isDesktop,
   toggleRef,
   onToggleSidebar,
+  scheme,
+  onToggleTheme,
+  onLogout,
+  ambientEnabled,
 }: HeaderBarProps) {
   const statusLabel =
     status === "offline"
@@ -47,7 +57,7 @@ export function HeaderBar({
     <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-2 px-2 sm:px-5">
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-border/70 to-transparent" aria-hidden="true" />
 
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+      <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-3">
         <Button
           ref={toggleRef}
           type="button"
@@ -62,6 +72,26 @@ export function HeaderBar({
         >
           <PanelLeft className="h-4 w-4" aria-hidden="true" />
         </Button>
+
+        {!isDesktop && !sidebarOpen ? (
+          <div
+            className="rua-signal-mark h-7 w-7 shrink-0"
+            data-state={
+              status === "offline"
+                ? "offline"
+                : isThinking
+                  ? "thinking"
+                  : "online"
+            }
+            aria-hidden="true"
+          >
+            <DottedSphere
+              dotCount={72}
+              interactive={false}
+              paused={!ambientEnabled}
+            />
+          </div>
+        ) : null}
 
         <div className="flex items-baseline gap-2">
           {isDesktop ? (
@@ -80,6 +110,9 @@ export function HeaderBar({
           )}
         </div>
 
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <Badge
           variant={
             status === "offline"
@@ -98,6 +131,38 @@ export function HeaderBar({
             {statusLabel}
           </span>
         </Badge>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onToggleTheme}
+          aria-label={
+            scheme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+          }
+          title={
+            scheme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+          }
+          className="h-11 w-11"
+        >
+          {scheme === "dark" ? (
+            <Sun className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Moon className="h-4 w-4" aria-hidden="true" />
+          )}
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onLogout}
+          aria-label="Log out"
+          title="Log out"
+          className="h-11 w-11 text-muted-foreground hover:text-destructive"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+        </Button>
       </div>
     </header>
   );

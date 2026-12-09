@@ -482,13 +482,10 @@ export function App() {
           guestAccessOpen={guestAccessOpen}
           onOpenGuestAccess={() => setGuestAccessOpen(true)}
           guestAccessTriggerRef={guestAccessTriggerRef}
-          scheme={scheme}
-          onToggleTheme={handleToggleTheme}
           ambientEnabled={ambientEnabled}
           onToggleAmbient={toggleAmbientMotion}
           showThoughts={showThoughts}
           onToggleThoughts={() => setShowThoughts((prev) => !prev)}
-          onLogout={handleLogout}
           signalState={
             serverStatus === "offline"
               ? "offline"
@@ -517,6 +514,10 @@ export function App() {
                 setSidebarMobileOpen((open) => !open);
               }
             }}
+            scheme={scheme}
+            onToggleTheme={handleToggleTheme}
+            onLogout={handleLogout}
+            ambientEnabled={ambientEnabled}
           />
 
           <ChatMessageList

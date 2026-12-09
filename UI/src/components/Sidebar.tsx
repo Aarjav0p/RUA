@@ -3,12 +3,9 @@ import {
   Brain,
   Database,
   KeyRound,
-  LogOut,
   MessageSquare,
-  Moon,
   Pause,
   Play,
-  Sun,
   X,
 } from "lucide-react";
 
@@ -17,7 +14,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useModalFocus } from "@/hooks/useModalFocus";
-import type { ColorScheme } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
 import type { SessionInfo } from "@/types";
 
@@ -33,13 +29,10 @@ interface SidebarProps {
   guestAccessOpen: boolean;
   onOpenGuestAccess: () => void;
   guestAccessTriggerRef: React.RefObject<HTMLButtonElement | null>;
-  scheme: ColorScheme;
-  onToggleTheme: () => void;
   ambientEnabled: boolean;
   onToggleAmbient: () => void;
   showThoughts: boolean;
   onToggleThoughts: () => void;
-  onLogout: () => void;
   signalState: "online" | "thinking" | "offline";
   returnFocusRef: React.RefObject<HTMLButtonElement | null>;
 }
@@ -87,19 +80,17 @@ export function Sidebar({
   guestAccessOpen,
   onOpenGuestAccess,
   guestAccessTriggerRef,
-  scheme,
-  onToggleTheme,
   ambientEnabled,
   onToggleAmbient,
   showThoughts,
   onToggleThoughts,
-  onLogout,
   signalState,
   returnFocusRef,
 }: SidebarProps) {
   const isDesktop = useIsDesktop();
   const isGuest = session?.role === "guest";
   const isExpanded = isDesktop && !collapsed;
+  const isCollapsed = isDesktop && collapsed;
   const guestRemaining = useCountdown(
     session?.role === "guest" ? session.remaining_seconds : undefined
   );
@@ -123,11 +114,16 @@ export function Sidebar({
       id="rua-sidebar"
       className={cn(
         "flex h-full flex-col gap-1 border-r border-border/70 bg-card/40 backdrop-blur-sm",
-        isDesktop ? "shrink-0" : "h-dvh w-[min(17rem,84dvw)] shadow-xl"
+        isDesktop ? "min-w-0 shrink-0" : "h-dvh w-[min(17rem,84dvw)] shadow-xl"
       )}
       style={isDesktop ? { width: collapsed ? 64 : 264 } : undefined}
     >
-      <div className="flex h-14 shrink-0 items-center gap-2 px-3">
+      <div
+        className={cn(
+          "flex h-14 shrink-0 items-center gap-2",
+          isCollapsed ? "justify-center px-0" : "px-3"
+        )}
+      >
         <Button
           type="button"
           variant="ghost"
@@ -193,31 +189,40 @@ export function Sidebar({
         ) : null}
       </div>
 
-      <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-2">
+      <nav
+        className={cn(
+          "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-2",
+          isCollapsed ? "items-center px-0" : "px-2"
+        )}
+      >
         {isGuest ? (
-          <div className="px-1 pt-1">
-            <p className="px-2 pb-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
-              Session
-            </p>
-            <div className="rounded-xl border border-border/70 bg-background/50 p-3">
-              <div className="flex items-center gap-2">
-                <Badge variant="orange" className="px-2 py-0.5 text-[0.65rem]">
-                  Guest session
-                </Badge>
+          showLabels ? (
+            <div className="px-1 pt-1">
+              <p className="px-2 pb-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
+                Session
+              </p>
+              <div className="rounded-xl border border-border/70 bg-background/50 p-3">
+                <div className="flex items-center gap-2">
+                  <Badge variant="orange" className="px-2 py-0.5 text-[0.65rem]">
+                    Guest session
+                  </Badge>
+                </div>
+                <p className="mt-2 truncate text-sm font-medium text-foreground">
+                  {session?.label ?? "Guest"}
+                </p>
+                <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+                  {formatCountdown(guestRemaining)}
+                </p>
               </div>
-              <p className="mt-2 truncate text-sm font-medium text-foreground">
-                {session?.label ?? "Guest"}
-              </p>
-              <p className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
-                {formatCountdown(guestRemaining)}
-              </p>
             </div>
-          </div>
+          ) : null
         ) : (
           <>
-            <p className="px-2 pt-1 pb-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
-              Workspace
-            </p>
+            {showLabels ? (
+              <p className="px-2 pt-1 pb-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
+                Workspace
+              </p>
+            ) : null}
             <SidebarItem
               icon={<MessageSquare className="h-4 w-4" aria-hidden="true" />}
               label="Chat"
@@ -243,9 +248,11 @@ export function Sidebar({
               }}
             />
 
-            <p className="px-2 pt-3 pb-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
-              Access
-            </p>
+            {showLabels ? (
+              <p className="px-2 pt-3 pb-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
+                Access
+              </p>
+            ) : null}
             <SidebarItem
               icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
               label="Guest access"
@@ -262,7 +269,12 @@ export function Sidebar({
         )}
       </nav>
 
-      <div className="flex shrink-0 flex-col gap-1 border-t border-border/70 px-2 py-2">
+      <div
+        className={cn(
+          "flex shrink-0 flex-col gap-1 border-t border-border/70 py-2",
+          isCollapsed ? "items-center px-0" : "px-2"
+        )}
+      >
         <SidebarItem
           icon={
             ambientEnabled ? (
@@ -275,18 +287,6 @@ export function Sidebar({
           showLabel={showLabels}
           active={ambientEnabled}
           onClick={onToggleAmbient}
-        />
-        <SidebarItem
-          icon={
-            scheme === "dark" ? (
-              <Sun className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
-            )
-          }
-          label={scheme === "dark" ? "Light mode" : "Dark mode"}
-          showLabel={showLabels}
-          onClick={onToggleTheme}
         />
         <SidebarItem
           icon={
@@ -305,12 +305,6 @@ export function Sidebar({
           active={showThoughts}
           ariaPressed={showThoughts}
           onClick={onToggleThoughts}
-        />
-        <SidebarItem
-          icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-          label="Log out"
-          showLabel={showLabels}
-          onClick={onLogout}
         />
       </div>
     </div>
@@ -377,7 +371,8 @@ function SidebarItem({
       aria-pressed={ariaPressed}
       aria-controls={controls}
       className={cn(
-        "flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm transition-colors motion-reduce:transition-none",
+        "flex h-11 w-full items-center rounded-xl text-sm transition-colors motion-reduce:transition-none",
+        showLabel ? "gap-3 px-3" : "justify-center px-0",
         "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active && "bg-muted/70 text-foreground"

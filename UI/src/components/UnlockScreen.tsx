@@ -101,7 +101,7 @@ export function UnlockScreen({
   }
 
   return (
-    <main className="relative isolate flex min-h-dvh flex-col items-center justify-center overflow-x-hidden bg-background px-6 py-8 text-foreground">
+    <main className="relative isolate flex h-dvh flex-col items-center overflow-hidden bg-background px-4 py-3 text-foreground sm:px-6 sm:py-5">
       <AmbientBackdrop
         phase="idle"
         pulse={null}
@@ -126,20 +126,22 @@ export function UnlockScreen({
         </button>
       ) : null}
 
-      <div className="relative z-10 flex w-full max-w-md flex-col items-center">
-        <div className="rua-unlock-threshold relative w-[min(74vmin,440px)] max-w-full">
-          <div className="aspect-square w-full">
-            <DottedSphere
-              ref={sphereRef}
-              paused={isPaused || reducedMotion}
-            />
+      <div className="relative z-10 flex min-h-0 w-full max-w-md flex-1 flex-col items-center gap-3 sm:gap-5">
+        <div className="rua-unlock-stage relative flex min-h-0 w-full flex-1 items-center justify-center">
+          <div className="rua-unlock-threshold relative">
+            <div className="aspect-square w-full">
+              <DottedSphere
+                ref={sphereRef}
+                paused={isPaused || reducedMotion}
+              />
+            </div>
+            <p className="-mt-8 pl-[0.4em] text-center font-mono text-3xl font-semibold tracking-[0.4em] text-foreground uppercase sm:-mt-14 sm:text-4xl">
+              RUA
+            </p>
           </div>
-          <p className="-mt-8 pl-[0.4em] text-center font-mono text-3xl font-semibold tracking-[0.4em] text-foreground uppercase sm:-mt-14 sm:text-4xl">
-            RUA
-          </p>
         </div>
 
-        <div className="rua-unlock-console mt-9 w-full max-w-sm rounded-2xl border border-border/75 bg-card/55 p-4 shadow-[0_24px_70px_-48px_rgba(0,0,0,0.9)] backdrop-blur-md sm:p-5">
+        <div className="rua-unlock-console w-full max-w-sm shrink-0 rounded-2xl border border-border/75 bg-card/55 p-4 shadow-[0_24px_70px_-48px_rgba(0,0,0,0.9)] backdrop-blur-md sm:p-5">
           <div className="mb-5 space-y-1.5 text-center">
             <h1 className="text-lg font-semibold">Access token required</h1>
             <p className="text-sm text-muted-foreground">
