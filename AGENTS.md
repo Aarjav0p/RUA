@@ -135,40 +135,28 @@ User instructions (CLAUDE.md, AGENTS.md, GEMINI.md, etc, direct requests) take p
 
 # Project Guide: RUA
 
-RUA is a personal AI assistant with a JARVIS-like persona ("sir"), persistent Postgres + pgvector memory, live Chain of Thought streaming, a Python CLI, and a self-contained web UI. It runs locally or on Render Free.
+RUA is a personal AI assistant with a JARVIS-like persona ("sir"), persistent Postgres and pgvector memory, live Chain of Thought streaming, and a Python CLI. The CLI remains active until the terminal closes.
 
 ## Where Things Are
 
-- `core/llm.py` — NVIDIA NIM (`OpenAI` client) integration (`DEFAULT_MODEL`, `EMBEDDING_MODEL`, `2048`-dim embeddings), `stream_llm()`, and memory wiring. Reads `NVIDIA_API_KEY` (and optional `FACT_EXTRACTION_MODEL`) from `.env`.
-- `memory/store.py`, `memory/context.py`, `memory/postgres_store.py`, `memory/guest.py` — `store.py` holds the shared records and `MemoryBackend` protocol; `PostgresMemoryStore` is the only backend (Postgres + pgvector). `core.llm._build_memory_store()` requires `RUA_DATABASE_URL` and raises without it. `ConversationMemory` runs the 6-message episodic window, top-3 semantic vector facts, and background `ThreadPoolExecutor` fact extraction. `memory/guest.py` owns the guest tables (`access_tokens`, `guest_messages`, `guest_facts`), token minting, and the token-scoped `GuestMemoryStore`.
+- `core/llm.py` — NVIDIA NIM integration through the `openai` client, streaming chat, embeddings, thinking extraction, and memory wiring. It reads `NVIDIA_API_KEY` and optional `FACT_EXTRACTION_MODEL` from `.env`.
+- `memory/store.py`, `memory/context.py`, `memory/postgres_store.py` — Shared records and the `MemoryBackend` protocol, the Postgres and pgvector backend, and the episodic and semantic conversation context.
 - `main.py` — Terminal CLI loop streaming `[Thinking]` and `RUA:` replies.
-- `UI/` — Self-contained React + TypeScript + Vite + Tailwind CSS v4 + shadcn/ui frontend (`UI/src/`) and Flask HTTP/SSE bridge (`UI/server.py` serving `UI/dist/` on `127.0.0.1:8000`).
-- `tests/test_postgres_store.py` plus the auth, contract, server-surface, read-model, store-selection, and fact-extraction suites — `unittest` coverage for history, vector search, deduplication, `thinking` storage, the backend read models (`list_messages`, `list_facts`, `latest_user_message`, `counts`), the token gate, and store selection.
-- `PRODUCT.md`, `DESIGN.md`, `.impeccable/` — Product context, compacted design map, and full UI specification (`.impeccable/design-full.md`).
-- `plugins/tools.py`, `voice/`, `planning.md` — Planned tools and local STT/TTS notes (`faster-whisper`, `Kokoro-82M`); not wired yet.
+- `plugins/tools.py` and `voice/` — Reserved locations for future tools and local speech support; neither is wired yet.
+- `tests/` — `unittest` coverage for Postgres storage, memory context, fact extraction, store selection, and always-on behavior.
 
 ## Build, Run & Test
 
-- **Python environment**: Always use `.venv\Scripts\python.exe` (has `openai`, `python-dotenv`, `flask`, `psycopg`, `psycopg-pool`, `gunicorn`).
-- **Run CLI**: `.venv\Scripts\python.exe main.py`
-- **Build Web UI**: `cd UI; npm install; npm run build` (`tsc -b && vite build` into `UI/dist/`)
-- **Run Web UI (single port `8000`)**: `.venv\Scripts\python.exe UI\server.py` (override port via `--port` or `RUA_UI_PORT`)
-- **Dev mode (hot reload)**: run `.venv\Scripts\python.exe dev_server.py` (or `UI\server.py`) in one terminal and `cd UI; npm run dev` (`http://127.0.0.1:5173`, proxies `/api` to `:8000`) in another. `dev_server.py` is git-ignored.
-- **Run Python tests**: `.venv\Scripts\python.exe -m unittest discover -s tests`
-- **UI quality scan**: `~\.agents\skills\impeccable\scripts\impeccable.cmd detect --json UI/index.html UI/src` (or against a running URL).
+- Always use `.venv\Scripts\python.exe`.
+- Run the CLI with `.venv\Scripts\python.exe main.py`.
+- Run tests with `.venv\Scripts\python.exe -m unittest discover -s tests`.
 
 ## Conventions & Pitfalls to Avoid
 
-- **Keep all Web UI files inside `UI/`**: Do not scatter frontend config, `node_modules/`, or web server files into the repo root, and leave `core/`, `memory/`, `main.py`, and root `requirements.txt` untouched for UI-only changes.
-- **Ignore `test.py`**: Its module docstring marks it as an owner-only scratchpad.
-- **Read memory through the backend, not raw SQL**: `UI/server.py` and any reader must call the `MemoryBackend` methods (`list_messages`, `list_facts`, `latest_user_message`, `counts`, `recent_messages`, `search_facts`, `add_message`, `add_fact`) and never open `store._session()` or write SQL outside `memory/`. `/api/health` degrades to `status: "offline"` (HTTP 200) when the store is unreachable.
-- **Access token**: `RUA_ACCESS_TOKEN` gates every `/api/*` route except `/api/health`; the header is `X-RUA-Token` and query-string tokens are rejected. With `RUA_ENV=production`, a missing token returns `503` instead of running open. The UI takes the token from a `#token=…` fragment, stores it in `localStorage`, and strips it from the URL.
-- **Guest tokens**: `core/llm.py` builds a process-level `guest_access_store` and `build_guest_memory(token_id)`. `UI/server.py` resolves a `Principal` (`owner` or `guest`) from the `X-RUA-Token` header. Guests are limited to `GET /api/session`, `GET /api/messages`, and `POST /api/chat/stream`; every other API route returns `403`. `GET /api/tokens`, `POST /api/tokens`, and `DELETE /api/tokens/<id>` are owner-only. The raw guest token is stored in plain text so the owner can re-read live links; authentication still looks up by `sha256` hash.
-- **Guest data is separate**: a guest turn reads and writes only `guest_messages` and `guest_facts` for that token. Never point a guest path at the owner's `messages` or `memory_facts` tables, and never let a guest write `_server_state["last_prompt"]`.
-- **Health is the keep-alive**: `/api/health` runs a `counts()` query on every request, even without a token, so an external uptime ping keeps Supabase out of its 7-day idle pause. Counts are omitted from the response without a valid token.
-- **Deploy**: `render.yaml` + `wsgi.py` run gunicorn on Render Free (1 worker, 8 gthreads, 300 s timeout); the build installs Python deps and builds `UI/dist`. `RUA_ENV=production` is set there.
-- **Postgres live tests**: `tests/test_postgres_store.py` skips unless `RUA_TEST_DATABASE_URL` is set, then loads it from `.env` on its own. Point it at a **separate, disposable** pgvector database (e.g. a `rua_test` database, not the one `RUA_DATABASE_URL` names): the suite builds `memory_facts` at `vector(3)`, and since the store only does `create table if not exists`, sharing a database with RUA leaves a `vector(3)` column that makes RUA's 2048-dim `add_fact` fail with `expected 3 dimensions, not 2048`.
-- **Always-on**: RUA must never terminate the CLI or server. There is no session-ending token, process exit, or process-exit endpoint; the process runs until the terminal closes. `offline` in the UI means the server is unreachable, not that a session ended.
-- **Do not re-inject `thinking` into prompt history**: Store `thinking` in `messages.thinking` for display only; `recent_messages()` intentionally omits it.
-- **`requirements.txt`**: Root `requirements.txt` matches the imports (`openai`, `python-dotenv`, `flask`, `psycopg[binary,pool]`, `gunicorn`); reinstall into `.venv` after changing it. There is no SQLite dependency.
-- **Postgres connection reuse**: `PostgresMemoryStore` keeps a `psycopg_pool.ConnectionPool` (min 1, max 3, `autocommit=True`) created lazily and closed via `atexit`, because a fresh connection per query costs a full TLS handshake and remote latency makes that the dominant cost. Use the **Supabase session pooler** (`:5432`), not transaction mode (`:6543`), which rejects psycopg's prepared statements.
+- Ignore `test.py`; its module docstring marks it as an owner-only scratchpad.
+- Read and write memory through `MemoryBackend` methods. Do not open `store._session()` or write SQL outside `memory/`.
+- Postgres live tests skip unless `RUA_TEST_DATABASE_URL` is set. Use a separate disposable database because the suite creates a three-dimensional test vector column.
+- RUA must never terminate its own session. The process runs until the terminal closes.
+- Do not re-inject `thinking` into prompt history. `recent_messages()` intentionally omits it.
+- Root `requirements.txt` must match active Python imports. Reinstall into `.venv` after changing it.
+- `PostgresMemoryStore` reuses a lazy `psycopg_pool.ConnectionPool`. Use the Supabase session pooler on port `5432`, not transaction mode on port `6543`.

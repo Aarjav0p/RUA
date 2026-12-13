@@ -11,8 +11,6 @@ from dotenv import load_dotenv
 from openai import OpenAI
 from memory import (
     ConversationMemory,
-    GuestAccessStore,
-    GuestMemoryStore,
     MemoryBackend,
     PostgresMemoryStore,
 )
@@ -106,29 +104,13 @@ conversation_memory = ConversationMemory(
     _fact_extractor,
 )
 
-guest_access_store = GuestAccessStore(memory_store, EMBEDDING_DIMENSIONS)
 
-
-def build_guest_memory(token_id: int) -> ConversationMemory:
-    """Build a conversation memory scoped to one guest token."""
-    return ConversationMemory(
-        GuestMemoryStore(memory_store, token_id, EMBEDDING_DIMENSIONS),
-        client,
-        _embed,
-        os.getenv("FACT_EXTRACTION_MODEL", DEFAULT_MODEL),
-        _fact_extractor,
-    )
-
-
-def _prepare_messages(
-    prompt: str, memory: ConversationMemory | None = None
-) -> list[dict[str, str]]:
+def _prepare_messages(prompt: str) -> list[dict[str, str]]:
     if not prompt.strip():
         raise ValueError("prompt must not be empty")
 
-    active_memory = memory or conversation_memory
-    user_message_id = active_memory.remember_user_message(prompt)
-    context = active_memory.retrieve_context(prompt, user_message_id)
+    user_message_id = conversation_memory.remember_user_message(prompt)
+    context = conversation_memory.retrieve_context(prompt, user_message_id)
     return [
         {"role": "system", "content": SYSTEM_PROMPT + context.format_for_system_prompt()},
         *[{"role": message.role, "content": message.content} for message in context.history],
@@ -211,12 +193,9 @@ class _InlineThinkSplitter:
         return [(kind, leftover)]
 
 
-def stream_llm(
-    prompt: str, memory: ConversationMemory | None = None
-) -> Iterator[LLMStreamEvent]:
+def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
     """Stream model thinking and final content deltas, then persist both."""
-    active_memory = memory or conversation_memory
-    messages = _prepare_messages(prompt, active_memory)
+    messages = _prepare_messages(prompt)
     thinking_parts: list[str] = []
     content_parts: list[str] = []
     splitter = _InlineThinkSplitter()
@@ -273,7 +252,7 @@ def stream_llm(
         raise RuntimeError("The LLM returned an empty response.")
 
     thinking = "".join(thinking_parts).strip() or None
-    active_memory.remember_assistant_message(answer, thinking=thinking)
+    conversation_memory.remember_assistant_message(answer, thinking=thinking)
     yield LLMStreamEvent(
         kind="done",
         response=LLMResponse(content=answer, thinking=thinking),
