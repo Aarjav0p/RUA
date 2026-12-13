@@ -1,21 +1,35 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ChevronDown, Waypoints } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
 interface ReasoningTraceProps {
   reasoning: string;
+  isStreaming?: boolean;
   defaultExpanded?: boolean;
 }
 
 export function ReasoningTrace({
   reasoning,
+  isStreaming = false,
   defaultExpanded = false,
 }: ReasoningTraceProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const contentId = useId();
   const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (defaultExpanded) {
+      setExpanded(true);
+    }
+  }, [defaultExpanded]);
+
+  const label = isStreaming
+    ? "Thinking..."
+    : expanded
+      ? "Hide reasoning"
+      : "Show reasoning";
 
   return (
     <div className="mt-3">
@@ -26,8 +40,14 @@ export function ReasoningTrace({
         onClick={() => setExpanded((current) => !current)}
         className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-xs font-semibold text-amber transition-colors hover:bg-amber/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
       >
-        <Waypoints className="h-3.5 w-3.5" aria-hidden="true" />
-        {expanded ? "Hide reasoning" : "Show reasoning"}
+        <Waypoints
+          className={cn(
+            "h-3.5 w-3.5",
+            isStreaming && "motion-safe:animate-pulse",
+          )}
+          aria-hidden="true"
+        />
+        {label}
         <ChevronDown
           className={cn(
             "h-3.5 w-3.5 transition-transform duration-200",
@@ -47,11 +67,18 @@ export function ReasoningTrace({
             className="overflow-hidden"
           >
             <div className="relative mt-1 border-l border-amber/35 pl-4 text-sm leading-6 text-muted-foreground">
-              <span className="absolute -left-1 top-2 h-2 w-2 rounded-full bg-amber shadow-[0_0_12px_rgba(243,183,91,0.45)]" />
+              <span
+                className={cn(
+                  "absolute -left-1 top-2 h-2 w-2 rounded-full bg-amber shadow-[0_0_12px_rgba(243,183,91,0.45)]",
+                  isStreaming && "motion-safe:animate-pulse",
+                )}
+              />
               <p className="font-mono text-[10px] tracking-[0.14em] text-amber/80">
-                LIVE TRACE
+                {isStreaming ? "LIVE TRACE · STREAMING" : "LIVE TRACE"}
               </p>
-              <p className="mt-1">{reasoning}</p>
+              <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {reasoning}
+              </p>
             </div>
           </motion.div>
         ) : null}

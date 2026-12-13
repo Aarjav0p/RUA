@@ -3,10 +3,13 @@ import { Activity, PanelRightOpen } from "lucide-react";
 import { IconButton } from "@/components/primitives/IconButton";
 import { StatusDot } from "@/components/primitives/StatusDot";
 import { SignalCore } from "@/components/SignalCore";
+import { formatUptimeLabel } from "@/lib/format";
 import type { AssistantState } from "@/types/dashboard";
 
 interface AppHeaderProps {
   assistantState: AssistantState;
+  uptimeHours?: number;
+  uptimeSeconds?: number;
   showIntelligenceTrigger: boolean;
   onOpenIntelligence: () => void;
   intelligenceTriggerRef: React.RefObject<HTMLButtonElement | null>;
@@ -14,11 +17,27 @@ interface AppHeaderProps {
 
 export function AppHeader({
   assistantState,
+  uptimeHours = 0,
+  uptimeSeconds,
   showIntelligenceTrigger,
   onOpenIntelligence,
   intelligenceTriggerRef,
 }: AppHeaderProps) {
   const online = assistantState !== "offline";
+  const statusLabel =
+    assistantState === "offline"
+      ? "RUA offline"
+      : assistantState === "thinking"
+        ? "RUA thinking"
+        : assistantState === "replying"
+          ? "RUA replying"
+          : "RUA online";
+  const tone =
+    !online
+      ? "offline"
+      : assistantState === "thinking" || assistantState === "replying"
+        ? "thinking"
+        : "online";
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-[rgba(7,10,18,0.5)] px-4 backdrop-blur-lg sm:px-6 md:h-16">
@@ -34,16 +53,19 @@ export function AppHeader({
             </p>
           </div>
           <StatusDot
-            label={online ? "RUA online" : "RUA offline"}
-            tone={online ? "online" : "offline"}
-            pulse={assistantState === "thinking"}
+            label={statusLabel}
+            tone={tone}
+            pulse={assistantState === "thinking" || assistantState === "replying"}
           />
         </div>
       </div>
       <div className="flex items-center gap-2">
         <span className="hidden items-center gap-2 rounded-full border border-border bg-surface-soft px-3 py-2 font-mono text-[11px] text-muted-foreground sm:inline-flex">
-          <Activity className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-          7.4h active
+          <Activity
+            className={online ? "h-3.5 w-3.5 text-success" : "h-3.5 w-3.5 text-danger"}
+            aria-hidden="true"
+          />
+          {formatUptimeLabel(uptimeHours, uptimeSeconds)}
         </span>
         {showIntelligenceTrigger ? (
           <IconButton

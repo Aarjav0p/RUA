@@ -1,5 +1,5 @@
-import { BrainCircuit, MessageSquareText } from "lucide-react";
-import { useState } from "react";
+import { AlertCircle, BrainCircuit, MessageSquareText } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { Composer } from "@/components/conversation/Composer";
 import { MessageThread } from "@/components/conversation/MessageThread";
@@ -9,28 +9,50 @@ import type { AssistantState, ChatMessage } from "@/types/dashboard";
 interface ConversationPanelProps {
   messages: ChatMessage[];
   assistantState: AssistantState;
+  onSend?: (message: string) => void;
+  isLoading?: boolean;
+  isOffline?: boolean;
+  errorMessage?: string | null;
 }
 
 export function ConversationPanel({
   messages,
   assistantState,
+  onSend = () => undefined,
+  isLoading = false,
+  isOffline = false,
+  errorMessage = null,
 }: ConversationPanelProps) {
-  const [localMessages, setLocalMessages] = useState(messages);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const didInitialScrollRef = useRef(false);
+  const isBusy =
+    assistantState === "thinking" || assistantState === "replying";
+  const lastMessage = messages[messages.length - 1];
+  const lastLen =
+    (lastMessage?.content.length ?? 0) + (lastMessage?.reasoning?.length ?? 0);
 
-  function send(message: string) {
-    setLocalMessages((current) => [
-      ...current,
-      {
-        id: `local-${current.length + 1}`,
-        role: "user",
-        content: message,
-        timestamp: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      },
-    ]);
-  }
+  useEffect(() => {
+    if (isLoading || messages.length === 0) return;
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const instant =
+      !didInitialScrollRef.current ||
+      prefersReduced ||
+      Boolean(lastMessage?.isStreaming);
+    didInitialScrollRef.current = true;
+    bottomRef.current?.scrollIntoView?.({
+      behavior: instant ? "auto" : "smooth",
+      block: "end",
+    });
+  }, [isLoading, messages.length, lastLen, lastMessage?.isStreaming]);
+
+  const statusTone =
+    assistantState === "offline"
+      ? "offline"
+      : assistantState === "thinking" || assistantState === "replying"
+        ? "thinking"
+        : "online";
 
   return (
     <section aria-label="Conversation" className="flex min-h-full flex-col">
@@ -43,9 +65,9 @@ export function ConversationPanel({
             <div>
               <h1 className="text-sm font-semibold">Current Thread</h1>
               <StatusDot
-                label={`${localMessages.length} messages · ${assistantState}`}
-                tone={assistantState === "offline" ? "offline" : "online"}
-                pulse={assistantState === "thinking"}
+                label={`${messages.length} messages · ${assistantState}`}
+                tone={statusTone}
+                pulse={assistantState === "thinking" || assistantState === "replying"}
               />
             </div>
           </div>
@@ -56,11 +78,30 @@ export function ConversationPanel({
         </div>
       </div>
       <div className="flex-1">
-        <MessageThread messages={localMessages} />
+        <MessageThread
+          messages={messages}
+          assistantState={assistantState}
+          isLoading={isLoading}
+          onQuickPrompt={onSend}
+        />
+        <div ref={bottomRef} className="h-px" />
       </div>
       <div className="sticky bottom-0 z-10 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-8 sm:px-8 sm:pb-5">
-        <div className="mx-auto max-w-3xl">
-          <Composer onSend={send} />
+        <div className="mx-auto max-w-3xl space-y-2.5">
+          {errorMessage ? (
+            <div
+              role="alert"
+              className="flex items-center gap-2.5 rounded-2xl border border-danger/35 bg-danger/10 px-4 py-2.5 text-xs text-danger"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{errorMessage}</span>
+            </div>
+          ) : null}
+          <Composer
+            onSend={onSend}
+            disabled={isBusy}
+            isOffline={isOffline || assistantState === "offline"}
+          />
         </div>
       </div>
     </section>

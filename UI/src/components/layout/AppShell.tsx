@@ -12,6 +12,8 @@ import type {
 
 interface AppShellProps {
   assistantState: AssistantState;
+  uptimeHours?: number;
+  uptimeSeconds?: number;
   destination: DashboardDestination;
   onDestinationChange: (destination: DashboardDestination) => void;
   conversation: ReactNode;
@@ -20,6 +22,8 @@ interface AppShellProps {
 
 export function AppShell({
   assistantState,
+  uptimeHours,
+  uptimeSeconds,
   destination,
   onDestinationChange,
   conversation,
@@ -48,6 +52,8 @@ export function AppShell({
         <div className="flex min-w-0 flex-1 flex-col">
           <AppHeader
             assistantState={assistantState}
+            uptimeHours={uptimeHours}
+            uptimeSeconds={uptimeSeconds}
             showIntelligenceTrigger={!hasInlineIntelligence}
             onOpenIntelligence={() => setDrawerOpen(true)}
             intelligenceTriggerRef={triggerRef}

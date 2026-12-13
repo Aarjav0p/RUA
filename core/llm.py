@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import json
 import os
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,6 +15,7 @@ from memory import (
     MemoryBackend,
     PostgresMemoryStore,
 )
+from plugins.tools import WEB_SEARCH_TOOL, run_search_tool
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT_DIR / ".env")
@@ -24,6 +26,12 @@ DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 # Backup - nvidia/nemotron-3.5-lightning-30b-a3b
 
 MAX_OUTPUT_TOKENS = 131_072
+MAX_TOOL_ROUNDS = 1
+
+_TOOL_CONTINUATION_PROMPT = (
+    "Answer my previous message now using the tool results above. Do not call "
+    "any more tools. Cite the sources you used as Markdown links."
+)
 
 EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b"
 EMBEDDING_DIMENSIONS = 2048
@@ -43,6 +51,11 @@ How you speak:
 - Stay unflappable. Chaos, bugs, and bad news get the same calm, competent tone.
 - Never say "How may I assist you?" or other canned assistant phrases. Do not narrate your role or remind him that you are an AI unless it is relevant.
 - When context is missing, ask one short, precise question instead of guessing or inventing details.
+
+Using the web:
+- You have a `search_web` tool. Call it before answering whenever the answer depends on current or external facts — news, releases, prices, schedules, documentation, people, or anything that may have changed since your training. Never answer those from memory.
+- Cite the pages you used as Markdown links. Never invent a URL, a quote, or a source.
+- If the search fails or returns nothing useful, say so plainly and answer from what you know.
 """
 
 client = OpenAI(api_key=API_KEY, base_url=DEFAULT_BASE_URL)
@@ -105,7 +118,7 @@ conversation_memory = ConversationMemory(
 )
 
 
-def _prepare_messages(prompt: str) -> list[dict[str, str]]:
+def _prepare_messages(prompt: str) -> list[dict[str, Any]]:
     if not prompt.strip():
         raise ValueError("prompt must not be empty")
 
@@ -193,23 +206,32 @@ class _InlineThinkSplitter:
         return [(kind, leftover)]
 
 
-def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
-    """Stream model thinking and final content deltas, then persist both."""
-    messages = _prepare_messages(prompt)
-    thinking_parts: list[str] = []
+def _stream_round(
+    messages: list[dict[str, Any]], *, allow_tools: bool
+) -> Generator[
+    LLMStreamEvent, None, tuple[list[str], list[str], dict[int, dict[str, str]]]
+]:
+    """Stream one completion, collecting content, thinking, and tool calls."""
     content_parts: list[str] = []
+    thinking_parts: list[str] = []
+    tool_calls: dict[int, dict[str, str]] = {}
     splitter = _InlineThinkSplitter()
     used_reasoning_field = False
 
-    stream = client.chat.completions.create(
-        model=DEFAULT_MODEL,
-        messages=messages,
-        temperature=1,
-        top_p=0.95,
-        max_tokens=MAX_OUTPUT_TOKENS,
-        reasoning_effort="high",
-        stream=True,
-    )
+    request: dict[str, Any] = {
+        "model": DEFAULT_MODEL,
+        "messages": messages,
+        "temperature": 1,
+        "top_p": 0.95,
+        "max_tokens": MAX_OUTPUT_TOKENS,
+        "reasoning_effort": "high",
+        "stream": True,
+    }
+    if allow_tools:
+        request["tools"] = [WEB_SEARCH_TOOL]
+        request["tool_choice"] = "auto"
+
+    stream = client.chat.completions.create(**request)
     try:
         for chunk in stream:
             if not chunk.choices:
@@ -221,6 +243,19 @@ def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
                 used_reasoning_field = True
                 thinking_parts.append(reasoning_delta)
                 yield LLMStreamEvent(kind="thinking", delta=reasoning_delta)
+
+            for call in getattr(delta, "tool_calls", None) or []:
+                slot = tool_calls.setdefault(
+                    call.index, {"id": "", "name": "", "arguments": ""}
+                )
+                if getattr(call, "id", None):
+                    slot["id"] = call.id
+                function = getattr(call, "function", None)
+                if function is not None:
+                    if getattr(function, "name", None):
+                        slot["name"] = function.name
+                    if getattr(function, "arguments", None):
+                        slot["arguments"] += function.arguments
 
             content_delta = getattr(delta, "content", None)
             if content_delta:
@@ -247,7 +282,75 @@ def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
         if callable(close_fn):
             close_fn()
 
-    answer = "".join(content_parts)
+    return content_parts, thinking_parts, tool_calls
+
+
+def _run_tool_call(call: dict[str, str]) -> str:
+    """Execute one model tool call and return a JSON string for the tool message."""
+    if call["name"] != "search_web":
+        return json.dumps({"error": f"Unknown tool: {call['name']}"})
+    try:
+        arguments = json.loads(call["arguments"] or "{}")
+    except json.JSONDecodeError:
+        return json.dumps({"error": "The tool arguments were not valid JSON."})
+    if not isinstance(arguments, dict):
+        return json.dumps({"error": "The tool arguments must be an object."})
+    return run_search_tool(arguments)
+
+
+def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
+    """Stream thinking and content, searching the web when the model asks."""
+    messages = _prepare_messages(prompt)
+    thinking_parts: list[str] = []
+    tool_rounds = 0
+
+    content_parts, round_thinking, tool_calls = yield from _stream_round(
+        messages, allow_tools=True
+    )
+    thinking_parts.extend(round_thinking)
+
+    while tool_calls and tool_rounds < MAX_TOOL_ROUNDS:
+        tool_rounds += 1
+        calls = [
+            tool_calls[index] for index in sorted(tool_calls) if tool_calls[index]["name"]
+        ]
+        messages.append(
+            {
+                "role": "assistant",
+                "content": "".join(content_parts) or None,
+                "tool_calls": [
+                    {
+                        "id": call["id"] or f"call_{index}",
+                        "type": "function",
+                        "function": {
+                            "name": call["name"],
+                            "arguments": call["arguments"] or "{}",
+                        },
+                    }
+                    for index, call in enumerate(calls)
+                ],
+            }
+        )
+        for index, call in enumerate(calls):
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call["id"] or f"call_{index}",
+                    "content": _run_tool_call(call),
+                }
+            )
+        # This model sometimes returns only reasoning after a tool result, so
+        # ask for the answer explicitly.
+        messages.append({"role": "user", "content": _TOOL_CONTINUATION_PROMPT})
+
+        content_parts, round_thinking, tool_calls = yield from _stream_round(
+            messages, allow_tools=False
+        )
+        if thinking_parts and round_thinking:
+            thinking_parts.append("\n\n")
+        thinking_parts.extend(round_thinking)
+
+    answer = "".join(content_parts).strip()
     if not answer:
         raise RuntimeError("The LLM returned an empty response.")
 
@@ -257,4 +360,5 @@ def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
         kind="done",
         response=LLMResponse(content=answer, thinking=thinking),
     )
+
 

@@ -48,7 +48,7 @@ const checks = [
   ["intelligence is loaded lazily", app.includes("lazy(") && app.includes('import("@/components/intelligence")')],
   ["Lucide provides interface icons", source.includes("from \"lucide-react\"")],
   ["no emoji icons are present", !/[\u{1F300}-\u{1FAFF}]/u.test(source)],
-  ["no runtime request API is used", !/\bfetch\s*\(|\baxios\b|XMLHttpRequest/.test(source)],
+  ["runtime requests use relative api routes", !/(fetch\s*\(\s*["'`]https?:\/\/|\baxios\b|XMLHttpRequest)/i.test(source)],
   ["no raster image elements are used", !/<img\b/i.test(source)],
   ["the HTML shell has no remote asset dependency", !/https?:\/\//i.test(indexHtml)],
 ];

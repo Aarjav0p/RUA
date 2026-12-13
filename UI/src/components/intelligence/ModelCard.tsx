@@ -9,7 +9,14 @@ interface ModelCardProps {
 }
 
 export function ModelCard({ model }: ModelCardProps) {
-  const contextPercent = Math.round((model.contextUsed / model.contextLimit) * 100);
+  const rawPercent =
+    model.contextLimit > 0
+      ? Math.round((model.contextUsed / model.contextLimit) * 100)
+      : 0;
+  const contextPercent = Math.max(0, Math.min(100, rawPercent));
+  const subtitle = model.embeddingModel
+    ? `NVIDIA NIM · ${model.embeddingDimensions ?? 2048}D PGVECTOR`
+    : "NVIDIA NIM · REASONING HIGH";
 
   return (
     <Panel title="Active Model" description="Context and token telemetry">
@@ -19,8 +26,8 @@ export function ModelCard({ model }: ModelCardProps) {
         </span>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{model.name}</p>
-          <p className="font-mono text-[10px] text-muted-foreground">
-            NVIDIA NIM · REASONING HIGH
+          <p className="truncate font-mono text-[10px] text-muted-foreground">
+            {subtitle}
           </p>
         </div>
       </div>
