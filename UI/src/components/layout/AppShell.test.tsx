@@ -5,6 +5,35 @@ import { describe, expect, it, vi } from "vitest";
 import { AppShell } from "./AppShell";
 
 describe("AppShell", () => {
+  it("renders the Flight Director command strip and icon-only rail", () => {
+    render(
+      <AppShell
+        assistantState="idle"
+        uptimeHours={2}
+        uptimeSeconds={7200}
+        destination="conversation"
+        onDestinationChange={vi.fn()}
+        conversation={<div>Conversation content</div>}
+        intelligence={<div>Intelligence content</div>}
+      />,
+    );
+
+    expect(
+      screen.getByRole("banner", { name: "Flight Director command strip" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("RUA")).toBeInTheDocument();
+    expect(screen.getByText("Online")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Session uptime" })).toHaveTextContent(
+      "2h",
+    );
+
+    const navigation = screen.getByRole("navigation", { name: "Primary navigation" });
+    expect(within(navigation).queryByText("Conversation")).not.toBeInTheDocument();
+    expect(
+      within(navigation).getByRole("button", { name: "Conversation" }),
+    ).toHaveAttribute("title", "Conversation");
+  });
+
   it("exposes navigation semantics and changes destination", async () => {
     const user = userEvent.setup();
     const onDestinationChange = vi.fn();

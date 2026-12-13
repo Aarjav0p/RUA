@@ -39,12 +39,12 @@ export function ActivityChart({
       aria-label={summary}
       viewBox="0 0 100 40"
       preserveAspectRatio="none"
-      className="h-10 w-full overflow-visible"
+      className="h-12 w-full overflow-visible"
     >
       <path
         d={`${chartPath(safePoints)} L100,40 L0,40 Z`}
         fill={color}
-        opacity="0.08"
+        opacity="0.2"
       />
       <path
         d={chartPath(safePoints)}

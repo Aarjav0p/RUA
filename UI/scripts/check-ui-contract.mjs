@@ -34,6 +34,11 @@ const drawer = readFileSync(join(sourceRoot, "components/layout/IntelligenceDraw
 const chart = readFileSync(join(sourceRoot, "components/intelligence/ActivityChart.tsx"), "utf8");
 const app = readFileSync(join(sourceRoot, "App.tsx"), "utf8");
 const indexHtml = readFileSync(join(projectRoot, "index.html"), "utf8");
+const globalCss = readFileSync(join(sourceRoot, "styles/globals.css"), "utf8");
+const appEntry = readFileSync(join(sourceRoot, "main.tsx"), "utf8");
+const appHeader = readFileSync(join(sourceRoot, "components/layout/AppHeader.tsx"), "utf8");
+const messageThread = readFileSync(join(sourceRoot, "components/conversation/MessageThread.tsx"), "utf8");
+const modelCard = readFileSync(join(sourceRoot, "components/intelligence/ModelCard.tsx"), "utf8");
 
 const checks = [
   ["skip link precedes the application shell", appShell.includes("Skip to main content")],
@@ -51,6 +56,23 @@ const checks = [
   ["runtime requests use relative api routes", !/(fetch\s*\(\s*["'`]https?:\/\/|\baxios\b|XMLHttpRequest)/i.test(source)],
   ["no raster image elements are used", !/<img\b/i.test(source)],
   ["the HTML shell has no remote asset dependency", !/https?:\/\//i.test(indexHtml)],
+  ["Orbital Ops launch blue is the primary token", globalCss.includes("--primary: #3b82f6")],
+  ["Orbital Ops signal orange is available", globalCss.includes("--attention: #ea580c")],
+  ["Orbital Ops panels are opaque", globalCss.includes("--surface: #1e1e23") && !globalCss.includes("backdrop-filter: blur(18px)")],
+  ["Orbital Ops fonts are self-hosted", appEntry.includes("@fontsource/exo/latin-500.css") && appEntry.includes("@fontsource/ibm-plex-sans/latin-400.css")],
+  ["the Aurora canvas utility is removed", !source.includes("aurora-field")],
+  ["desktop navigation remains icon-only", !navigation.includes("min-[1440px]:w-56")],
+  ["Orbital Ops terminology replaces Aurora in production source", !/aurora/i.test(source)],
+  ["legacy violet palette tokens are removed", !/7c6cff|a59bff|44d7ff/i.test(`${globalCss}\n${source}`)],
+  ["the Flight Director command strip is 56px", appHeader.includes("h-14") && appHeader.includes("Flight Director command strip")],
+  ["the desktop systems column is 288px", appShell.includes("w-[288px]")],
+  ["the systems column starts at 1180px", appShell.includes("min-width: 1180px")],
+  ["the conversation exposes an operational feed", messageThread.includes('aria-label="Operational flight feed"')],
+  ["long model identifiers are allowed to wrap", modelCard.includes("[overflow-wrap:anywhere]") && !modelCard.includes("truncate")],
+  ["the local font set excludes Manrope", !appEntry.includes("@fontsource/manrope")],
+  ["tertiary text meets AA contrast on raised panels", globalCss.includes("--subtle: #8494a4")],
+  ["the page does not suppress horizontal overflow globally", !/body\s*\{[^}]*overflow-x:\s*hidden/s.test(globalCss)],
+  ["icon rail labels are visible on hover and focus", globalCss.includes(".group[data-tooltip]:hover::after") && globalCss.includes(".group[data-tooltip]:focus-visible::after")],
 ];
 
 const failures = checks

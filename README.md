@@ -1,8 +1,8 @@
 # RUA
 
 RUA is an always-on personal AI assistant with a composed, JARVIS-like presence. It
-streams live reasoning through a terminal CLI and remembers durable facts across
-sessions in Postgres with `pgvector`.
+streams live reasoning through a terminal CLI and web dashboard, and remembers durable
+facts across sessions in Postgres with `pgvector`.
 
 The only remote calls are to the NVIDIA NIM API for chat and embeddings and to the
 configured Postgres database.
@@ -16,7 +16,7 @@ configured Postgres database.
 | `memory/postgres_store.py` | Postgres and pgvector backend with a lazy connection pool |
 | `memory/context.py` | Six-message episodic window, top-three semantic facts, background fact extraction |
 | `main.py` | Terminal CLI with live `[Thinking]` and `RUA:` output |
-| `UI/` | Frontend-only Aurora Intelligence dashboard with deterministic mock data |
+| `UI/` | Orbital Ops web dashboard for conversation, memory, analytics, settings, and system telemetry |
 | `plugins/tools.py` | Reserved home for future tool and function calling |
 | `voice/` | Reserved home for future local speech input and output |
 | `tests/` | `unittest` coverage for storage, memory context, fact extraction, store selection, and always-on behavior |
@@ -26,6 +26,7 @@ configured Postgres database.
 - Python 3.14 with the repository's `.venv`
 - `NVIDIA_API_KEY`
 - A Postgres database with the `vector` extension
+- Node.js 20+ for the web dashboard
 
 ## Setup
 
@@ -54,11 +55,12 @@ Use the Supabase session pooler on port `5432`, not the transaction pooler on po
 
 The CLI remains active until the terminal closes. RUA never terminates its own session.
 
-## Web Dashboard Prototype
+## Web Dashboard
 
-The `UI/` directory contains a new responsive Aurora Intelligence dashboard built with
-React, TypeScript, Tailwind CSS, and Motion. It establishes the visual system and
-interaction model for Conversation, Memory, Analytics, and Settings.
+The `UI/` directory contains the responsive Orbital Ops Flight Director dashboard built
+with React, TypeScript, Tailwind CSS, and Motion. It connects to the existing RUA
+backend for live dashboard state, SSE streaming, authentication, semantic memory
+search, and memory clearing.
 
 ```powershell
 cd UI
@@ -66,15 +68,17 @@ npm install
 npm run dev
 ```
 
-The current frontend is intentionally frontend-only: it uses deterministic local mock data
-and does not yet connect to the Python backend, authentication, NVIDIA NIM streaming, or
-persistent storage. See `UI/README.md` and `design-system/rua/MASTER.md` for its architecture,
-responsive behavior, and verification commands.
+See `UI/README.md` and `design-system/rua/MASTER.md` for its architecture, responsive
+behavior, accessibility model, and verification commands.
 
 ## Tests
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s tests
+cd UI
+npm test -- --run
+npm run check:ui
+npm run build
 ```
 
 Live Postgres tests run only when `RUA_TEST_DATABASE_URL` is set. Point it at a separate,

@@ -46,7 +46,7 @@ function renderInlineRichText(line: string, keyPrefix: string): ReactNode[] {
       nodes.push(
         <code
           key={`${keyPrefix}-code-${matchIndex}`}
-          className="rounded-md border border-border bg-surface-soft px-1.5 py-0.5 font-mono text-[13px] text-cyan"
+          className="rounded-[6px] border border-border bg-surface-soft px-1.5 py-0.5 font-mono text-[13px] text-cyan [overflow-wrap:anywhere]"
         >
           {token.slice(1, -1)}
         </code>,
@@ -111,7 +111,7 @@ export function MessageThread({
       <div
         role="status"
         aria-live="polite"
-        className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-12 sm:px-8"
+        className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-12 sm:px-6"
       >
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <SignalCore state="thinking" size="sm" />
@@ -123,7 +123,7 @@ export function MessageThread({
 
   if (messages.length === 0) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col items-start px-4 py-12 sm:px-8 sm:py-16">
+      <div className="mx-auto flex w-full max-w-3xl flex-col items-start px-4 py-12 sm:px-6 sm:py-16">
         <div className="mb-4 flex items-center gap-3">
           <SignalCore state={assistantState} size="md" />
           <div>
@@ -142,7 +142,7 @@ export function MessageThread({
                 key={prompt}
                 type="button"
                 onClick={() => onQuickPrompt(prompt)}
-                className="min-h-11 rounded-2xl border border-border bg-surface px-4 py-2 text-left text-xs font-medium text-foreground/90 transition-colors hover:border-primary/45 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-soft"
+                className="min-h-11 rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2 text-left text-xs font-medium text-foreground/90 transition-colors hover:border-primary/45 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-soft"
               >
                 {prompt}
               </button>
@@ -154,7 +154,11 @@ export function MessageThread({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-8 sm:py-10">
+    <ol
+      role="feed"
+      aria-label="Operational flight feed"
+      className="mx-auto flex w-full max-w-3xl list-none flex-col px-4 py-7 sm:px-6 sm:py-9"
+    >
       {messages.map((message, index) => {
         const assistant = message.role === "assistant";
         const isLastAssistant = assistant && index === messages.length - 1;
@@ -175,16 +179,24 @@ export function MessageThread({
           !message.reasoning;
 
         return (
-          <motion.article
+          <motion.li
             key={message.id}
-            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+            data-role={message.role}
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.28, ease: "easeOut" }}
+            transition={{ duration: reducedMotion ? 0 : 0.22, ease: "easeOut" }}
             className={cn(
-              "group relative",
-              assistant ? "pr-6 sm:pr-16" : "pl-6 sm:pl-16",
+              "group relative border-l pb-8 pl-5 last:pb-2",
+              assistant ? "border-border" : "ml-auto w-[min(88%,42rem)] border-primary/30",
             )}
           >
+            <span
+              className={cn(
+                "absolute -left-[4px] top-1 h-2 w-2 rounded-full",
+                assistant ? "bg-primary" : "bg-muted-foreground",
+              )}
+              aria-hidden="true"
+            />
             <div
               className={cn(
                 "mb-2 flex items-center gap-2",
@@ -194,29 +206,32 @@ export function MessageThread({
               {assistant ? (
                 <>
                   <SignalCore state={signalState} size="sm" />
-                  <span className="text-xs font-semibold tracking-[0.08em] text-primary-soft">
+                  <span className="font-mono text-[10px] font-semibold tracking-[0.14em] text-primary-soft">
                     RUA
+                  </span>
+                  <span className="font-mono text-[9px] tracking-[0.12em] text-subtle">
+                    RESPONSE
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-xs font-semibold tracking-[0.08em] text-muted-foreground">
-                    YOU
+                  <span className="font-mono text-[9px] tracking-[0.12em] text-subtle">
+                    COMMAND
                   </span>
-                  <span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-surface-raised font-mono text-[9px] text-muted-foreground">
-                    AV
+                  <span className="font-mono text-[10px] font-semibold tracking-[0.14em] text-muted-foreground">
+                    YOU
                   </span>
                 </>
               )}
             </div>
             <div
               className={cn(
-                "text-[15px] leading-7",
+                "text-[15px] leading-7 [overflow-wrap:anywhere]",
                 message.isError
-                  ? "rounded-[var(--radius-card)] border border-danger/35 bg-danger/10 px-4 py-3 text-danger"
+                  ? "rounded-[var(--radius-control)] border border-danger/35 bg-danger/10 px-4 py-3 text-danger"
                   : assistant
-                    ? "pr-6 text-foreground/90 sm:pr-16"
-                    : "rounded-[var(--radius-card)] border border-border bg-surface-raised px-4 py-3 text-foreground/90",
+                    ? "max-w-[72ch] text-foreground/90"
+                    : "rounded-[var(--radius-control)] border border-primary/25 bg-surface px-4 py-3 text-foreground/90",
               )}
             >
               {waitingFirstToken ? (
@@ -238,13 +253,13 @@ export function MessageThread({
               />
             ) : null}
             {displayTimestamp ? (
-              <time className="mt-2 block font-mono text-[10px] text-subtle">
+              <time className="mt-2 block font-mono text-[10px] tabular-nums text-subtle">
                 {displayTimestamp}
               </time>
             ) : null}
-          </motion.article>
+          </motion.li>
         );
       })}
-    </div>
+    </ol>
   );
 }

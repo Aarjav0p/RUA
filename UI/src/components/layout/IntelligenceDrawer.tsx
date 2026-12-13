@@ -57,7 +57,7 @@ export function IntelligenceDrawer({
           <motion.button
             type="button"
             aria-label="Close intelligence overlay"
-            className="fixed inset-0 z-50 cursor-default bg-black/55 backdrop-blur-sm"
+            className="fixed inset-0 z-50 cursor-default bg-black/70"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -68,18 +68,18 @@ export function IntelligenceDrawer({
             role="dialog"
             aria-modal="true"
             aria-labelledby="intelligence-drawer-title"
-            className="fixed inset-y-0 right-0 z-[60] w-[min(92vw,390px)] overflow-y-auto border-l border-border bg-[rgba(7,10,18,0.96)] p-5 shadow-panel backdrop-blur-xl"
-            initial={reducedMotion ? false : { opacity: 0, x: 28 }}
+            className="fixed inset-y-0 right-0 z-[60] w-[min(92vw,320px)] overflow-y-auto border-l border-border bg-[#15151a] p-4 shadow-panel"
+            initial={reducedMotion ? false : { opacity: 0, x: 24 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 28 }}
-            transition={{ type: "spring", stiffness: 340, damping: 32 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 24 }}
+            transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
           >
-            <div className="mb-6 flex items-center justify-between">
+            <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
               <div>
-                <p className="font-mono text-[10px] tracking-[0.18em] text-primary-soft">
-                  LIVE SYSTEMS
+                <p className="font-mono text-[9px] tracking-[0.18em] text-primary-soft">
+                  SYSTEM TELEMETRY
                 </p>
-                <h2 id="intelligence-drawer-title" className="mt-1 text-lg font-semibold">
+                <h2 id="intelligence-drawer-title" className="mt-1 font-display text-base font-semibold">
                   Intelligence
                 </h2>
               </div>
@@ -87,6 +87,7 @@ export function IntelligenceDrawer({
                 ref={closeRef}
                 label="Close intelligence"
                 onClick={() => onOpenChange(false)}
+                className="border border-border bg-surface-raised"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </IconButton>

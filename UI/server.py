@@ -1,4 +1,4 @@
-"""HTTP and SSE backend server bridging RUA core/memory to the Aurora Web UI."""
+"""HTTP and SSE backend server bridging RUA core/memory to the Orbital Ops Web UI."""
 
 from __future__ import annotations
 
@@ -367,7 +367,7 @@ def _build_dashboard_payload() -> dict[str, Any]:
 
 
 def create_app() -> Flask:
-    """Create the Flask app serving RUA APIs and the built Aurora React UI."""
+    """Create the Flask app serving RUA APIs and the built Orbital Ops React UI."""
     app = Flask(__name__, static_folder=None)
 
     @app.before_request

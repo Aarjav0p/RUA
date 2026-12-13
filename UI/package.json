@@ -12,8 +12,9 @@
     "check:ui": "node scripts/check-ui-contract.mjs"
   },
   "dependencies": {
+    "@fontsource/exo": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
-    "@fontsource/manrope": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "lucide-react": "1.91.0",
     "motion": "15.0.2",
     "react": "19.3.1",

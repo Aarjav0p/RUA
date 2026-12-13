@@ -9,7 +9,7 @@ export function LatencyChart({ points }: LatencyChartProps) {
     <ActivityChart
       label="Average latency in seconds"
       points={points}
-      color="var(--cyan)"
+      color="var(--attention)"
     />
   );
 }

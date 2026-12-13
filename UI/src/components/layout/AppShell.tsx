@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from "motion/react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { AppHeader } from "@/components/layout/AppHeader";
@@ -29,19 +30,25 @@ export function AppShell({
   conversation,
   intelligence,
 }: AppShellProps) {
-  const hasInlineIntelligence = useMediaQuery("(min-width: 1181px)");
+  const hasInlineIntelligence = useMediaQuery("(min-width: 1180px)");
+  const reducedMotion = useReducedMotion();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <div className="flex h-dvh min-h-0 overflow-hidden">
+    <motion.div
+      className="flex h-dvh min-h-0 overflow-hidden bg-background"
+      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reducedMotion ? 0 : 0.22, ease: "easeOut" }}
+    >
       <div
         className="flex h-full min-h-0 w-full"
         inert={drawerOpen ? true : undefined}
       >
         <a
           href="#main-content"
-          className="sr-only z-[100] rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+          className="sr-only z-[100] rounded-[var(--radius-control)] bg-primary px-3 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
         >
           Skip to main content
         </a>
@@ -68,8 +75,8 @@ export function AppShell({
             </main>
             {hasInlineIntelligence ? (
               <aside
-                aria-label="Intelligence overview"
-                className="w-[340px] shrink-0 overflow-y-auto border-l border-border bg-[rgba(7,10,18,0.38)] p-4"
+                aria-label="Systems overview"
+                className="w-[288px] shrink-0 overflow-y-auto border-l border-border bg-[#15151a] p-3"
               >
                 {intelligence}
               </aside>
@@ -90,6 +97,6 @@ export function AppShell({
           {intelligence}
         </IntelligenceDrawer>
       ) : null}
-    </div>
+    </motion.div>
   );
 }

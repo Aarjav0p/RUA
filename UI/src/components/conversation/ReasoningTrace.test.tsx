@@ -5,6 +5,12 @@ import { describe, expect, it } from "vitest";
 import { ReasoningTrace } from "./ReasoningTrace";
 
 describe("ReasoningTrace", () => {
+  it("labels the active reasoning channel", () => {
+    render(<ReasoningTrace reasoning="Comparing available options." isStreaming />);
+
+    expect(screen.getByText("REASONING TRACE · LIVE")).toBeInTheDocument();
+  });
+
   it("exposes and updates the disclosure state", async () => {
     const user = userEvent.setup();
     render(<ReasoningTrace reasoning="Considering priorities and dependencies." />);

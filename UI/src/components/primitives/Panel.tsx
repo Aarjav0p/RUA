@@ -22,17 +22,20 @@ export function Panel({
   return (
     <section
       aria-labelledby={titleId}
-      className={cn("dashboard-card p-5", className)}
+      className={cn("dashboard-card p-4", className)}
       {...props}
     >
       {title ? (
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h2 id={titleId} className="text-sm font-semibold tracking-[-0.01em]">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2
+              id={titleId}
+              className="font-display text-xs font-semibold uppercase tracking-[0.12em] text-foreground"
+            >
               {title}
             </h2>
             {description ? (
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
                 {description}
               </p>
             ) : null}

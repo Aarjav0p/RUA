@@ -1,7 +1,6 @@
 import {
   Activity,
   Database,
-  Gauge,
   Globe,
   KeyRound,
   MoonStar,
@@ -15,11 +14,9 @@ import {
 import { useState, type FormEvent } from "react";
 
 import { ConversationPanel } from "@/components/conversation/ConversationPanel";
-import { MetricGrid } from "@/components/dashboard/MetricGrid";
 import { ActivityChart } from "@/components/intelligence/ActivityChart";
 import { LatencyChart } from "@/components/intelligence/LatencyChart";
 import { MemoryCard } from "@/components/intelligence/MemoryCard";
-import { MetricCard } from "@/components/intelligence/MetricCard";
 import { ModelCard } from "@/components/intelligence/ModelCard";
 import { Button } from "@/components/primitives/Button";
 import { Panel } from "@/components/primitives/Panel";
@@ -61,8 +58,11 @@ function DestinationHeader({
   description: string;
 }) {
   return (
-    <header className="mb-6">
-      <h1 className="text-2xl font-semibold tracking-[-0.03em]">{title}</h1>
+    <header className="mb-5 border-b border-border pb-4">
+      <p className="font-mono text-[9px] tracking-[0.18em] text-primary-soft">
+        RUA / OPERATIONS
+      </p>
+      <h1 className="mt-1 font-display text-2xl font-semibold tracking-[-0.03em]">{title}</h1>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
         {description}
       </p>
@@ -83,12 +83,6 @@ function ConversationDestination({
   isOffline?: boolean;
   conversationError?: string | null;
 }) {
-  const supportingMetrics = [
-    metricById(snapshot.metrics, "messages"),
-    metricById(snapshot.metrics, "latency"),
-    metricById(snapshot.metrics, "memory"),
-  ];
-
   return (
     <div className="min-h-full">
       <ConversationPanel
@@ -99,23 +93,6 @@ function ConversationDestination({
         isOffline={isOffline}
         errorMessage={conversationError}
       />
-      <section
-        aria-label="Conversation metrics"
-        className="mx-auto max-w-3xl px-4 pb-8 sm:px-8 min-[1181px]:hidden"
-      >
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold tracking-[-0.02em]">
-              Session signals
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Live metrics that support the current conversation.
-            </p>
-          </div>
-          <Gauge className="h-5 w-5 text-primary-soft" aria-hidden="true" />
-        </div>
-        <MetricGrid metrics={supportingMetrics} />
-      </section>
     </div>
   );
 }
@@ -156,17 +133,17 @@ function MemoryDestination({
   return (
     <section
       aria-label="Memory overview"
-      className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8"
+      className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8"
     >
       <DestinationHeader
         title="Memory"
         description="Live durable facts, six-message episodic context, and semantic vector recall backed by Postgres and pgvector."
       />
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+      <div className="grid gap-3 xl:grid-cols-[1fr_1fr_1.15fr]">
         <MemoryCard memory={snapshot.memory} />
         <Panel title="Retrieval quality" description="Semantic recall health">
-          <div className="flex items-center gap-4">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-success/10 font-mono text-xl font-semibold text-success">
+          <div className="flex items-center gap-3">
+            <span className="grid h-14 w-14 place-items-center rounded-[var(--radius-control)] border border-success/25 bg-success/10 font-mono text-xl font-semibold tabular-nums text-success">
               {accuracy}%
             </span>
             <div>
@@ -178,7 +155,7 @@ function MemoryDestination({
               </p>
             </div>
           </div>
-          <div className="mt-5 flex items-center gap-3 rounded-2xl bg-surface-soft p-3 text-xs text-muted-foreground">
+          <div className="mt-4 flex items-center gap-3 rounded-[var(--radius-control)] bg-surface-soft p-3 text-xs text-muted-foreground">
             <Database
               className="h-4 w-4 shrink-0 text-primary-soft"
               aria-hidden="true"
@@ -189,18 +166,11 @@ function MemoryDestination({
             </span>
           </div>
         </Panel>
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <MetricCard metric={metricById(snapshot.metrics, "memory")} />
-          <MetricCard metric={metricById(snapshot.metrics, "retrieval")} />
-        </div>
         <ModelCard model={snapshot.model} />
       </div>
 
       {onSearchMemory ? (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
           <Panel
             title="Semantic Vector Search"
             description="Query 2048-dim pgvector embeddings stored in memory_facts"
@@ -278,16 +248,16 @@ function MemoryDestination({
                 retrievedFacts.map((fact) => (
                   <div
                     key={`ret-${fact.id}`}
-                    className="flex items-start justify-between gap-3 rounded-2xl border border-amber/30 bg-amber/8 px-3.5 py-2.5"
+                    className="flex items-start justify-between gap-3 rounded-[var(--radius-control)] border border-attention/30 bg-attention/8 px-3.5 py-2.5"
                   >
                     <p className="text-xs leading-5 text-foreground">{fact.fact}</p>
-                    <span className="shrink-0 font-mono text-[11px] text-amber">
+                    <span className="shrink-0 font-mono text-[11px] text-attention">
                       d={fact.distance.toFixed(3)}
                     </span>
                   </div>
                 ))
               ) : (
-                <p className="rounded-2xl border border-border bg-surface-soft px-3.5 py-3 text-xs text-muted-foreground">
+                <p className="rounded-[var(--radius-control)] border border-border bg-surface-soft px-3.5 py-3 text-xs text-muted-foreground">
                   {facts.length === 0
                     ? "No stored facts yet. Send a message so background fact extraction populates pgvector."
                     : "Enter a query above and click Match to inspect nearest vector matches."}
@@ -302,14 +272,14 @@ function MemoryDestination({
           >
             <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
               {facts.length === 0 && recentHistory.length === 0 ? (
-                <p className="rounded-2xl border border-border bg-surface-soft px-3.5 py-3 text-xs text-muted-foreground">
+                <p className="rounded-[var(--radius-control)] border border-border bg-surface-soft px-3.5 py-3 text-xs text-muted-foreground">
                   Postgres tables are ready and empty.
                 </p>
               ) : null}
               {facts.map((fact) => (
                 <div
                   key={`fact-${fact.id}`}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-soft px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-border bg-surface-soft px-3.5 py-2.5"
                 >
                   <span className="text-xs leading-5 text-foreground">
                     {fact.fact}
@@ -328,7 +298,7 @@ function MemoryDestination({
                     {recentHistory.map((item, index) => (
                       <p
                         key={`hist-${index}`}
-                        className="truncate rounded-xl border border-border/70 bg-surface-soft px-3 py-1.5 text-xs text-muted-foreground"
+                        className="rounded-[10px] border border-border/70 bg-surface-soft px-3 py-1.5 text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]"
                       >
                         <strong className="font-semibold text-foreground/90">
                           {item.role === "user" ? "You" : "RUA"}:
@@ -350,33 +320,72 @@ function MemoryDestination({
 function AnalyticsDestination({ snapshot }: { snapshot: DashboardSnapshot }) {
   const messageMetric = metricById(snapshot.metrics, "messages");
   const latencyMetric = metricById(snapshot.metrics, "latency");
+  const tokenMetric = metricById(snapshot.metrics, "tokens");
   const p50 = snapshot.session.p50LatencySeconds ?? snapshot.session.averageLatencySeconds;
   const p95 = snapshot.session.p95LatencySeconds ?? snapshot.session.averageLatencySeconds;
+  const sourceTimestamp = snapshot.messages.at(-1)?.createdAt;
+  const sourceLabel = sourceTimestamp
+    ? `Last activity ${new Date(sourceTimestamp).toLocaleString()}`
+    : "Live workspace snapshot";
 
   return (
     <section
       aria-label="Analytics overview"
-      className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8"
+      className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8"
     >
       <DestinationHeader
         title="Analytics"
         description="Operational signals for message volume, live turn latency, token budget, and semantic memory growth."
       />
-      <MetricGrid metrics={snapshot.metrics} />
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-3 flex items-center justify-between gap-3 border-y border-border py-2 font-mono text-[10px] uppercase tracking-[0.1em] text-subtle">
+        <span>Source: live workspace</span>
+        <span>{sourceLabel}</span>
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
         <Panel title="Message volume" description="Recorded conversation trend">
-          <ActivityChart label="Messages" points={messageMetric.points} />
-          <p className="mt-3 text-xs text-muted-foreground">
-            {messageMetric.value > 0
-              ? `${messageMetric.value} messages persisted (${messageMetric.status ?? "active window"}).`
-              : "No turns persisted yet in this workspace."}
-          </p>
+          <div className="grid gap-3 sm:grid-cols-[7rem_1fr] sm:items-center">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-subtle">
+                Messages
+              </p>
+              <p className="font-mono text-3xl font-semibold tabular-nums tracking-[-0.05em]">
+                {messageMetric.value}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {messageMetric.value > 0
+                  ? messageMetric.status ?? "active window"
+                  : "No turns persisted yet"}
+              </p>
+            </div>
+            <ActivityChart label="Messages" points={messageMetric.points} />
+          </div>
         </Panel>
         <Panel title="Response latency" description="Measured turn latency">
-          <LatencyChart points={latencyMetric.points} />
-          <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-            <span>p50 {p50}s</span>
-            <span>p95 {p95}s</span>
+          <div className="grid gap-3 sm:grid-cols-[7rem_1fr] sm:items-center">
+            <div className="space-y-2">
+              <p className="font-mono text-3xl font-semibold tabular-nums tracking-[-0.05em] text-attention">
+                {latencyMetric.value}s
+              </p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+                p50 {p50}s · p95 {p95}s
+              </p>
+            </div>
+            <LatencyChart points={latencyMetric.points} />
+          </div>
+        </Panel>
+        <Panel
+          title="Context and tokens"
+          description="Model budget telemetry"
+          className="lg:col-span-2"
+        >
+          <div className="grid gap-3 sm:grid-cols-[7rem_1fr] sm:items-center">
+            <div>
+              <p className="font-mono text-3xl font-semibold tabular-nums tracking-[-0.05em]">
+                {tokenMetric.value.toLocaleString()}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">Tokens in active context</p>
+            </div>
+            <ActivityChart label="Context tokens" points={tokenMetric.points} />
           </div>
         </Panel>
       </div>
@@ -472,7 +481,7 @@ function SettingsDestination({
   return (
     <section
       aria-label="Settings"
-      className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-8"
+      className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8"
     >
       <DestinationHeader
         title="Settings"
@@ -497,8 +506,8 @@ function SettingsDestination({
         <SettingRow
           icon={Palette}
           label="Theme"
-          value="Aurora Dark"
-          description="The visual system is fixed to the approved dark aurora palette."
+          value="Orbital Ops"
+          description="The visual system uses the approved Flight Director command-console language."
         />
         <SettingRow
           icon={MoonStar}

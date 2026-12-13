@@ -38,7 +38,7 @@ export function ReasoningTrace({
         aria-expanded={expanded}
         aria-controls={contentId}
         onClick={() => setExpanded((current) => !current)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-xs font-semibold text-amber transition-colors hover:bg-amber/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+        className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-2 text-xs font-semibold text-attention transition-colors hover:bg-attention/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-attention"
       >
         <Waypoints
           className={cn(
@@ -47,7 +47,12 @@ export function ReasoningTrace({
           )}
           aria-hidden="true"
         />
-        {label}
+        {isStreaming ? (
+          <span className="font-mono text-[10px] tracking-[0.12em]">
+            REASONING TRACE · LIVE
+          </span>
+        ) : null}
+        <span>{label}</span>
         <ChevronDown
           className={cn(
             "h-3.5 w-3.5 transition-transform duration-200",
@@ -60,21 +65,21 @@ export function ReasoningTrace({
         {expanded ? (
           <motion.div
             id={contentId}
-            initial={reducedMotion ? false : { opacity: 0, y: -4 }}
+            initial={reducedMotion ? false : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            transition={{ duration: reducedMotion ? 0 : 0.22, ease: "easeOut" }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+            transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
             className="overflow-hidden"
           >
-            <div className="relative mt-1 border-l border-amber/35 pl-4 text-sm leading-6 text-muted-foreground">
+            <div className="relative mt-1 border-l border-attention/40 pl-4 text-sm leading-6 text-muted-foreground">
               <span
                 className={cn(
-                  "absolute -left-1 top-2 h-2 w-2 rounded-full bg-amber shadow-[0_0_12px_rgba(243,183,91,0.45)]",
+                  "absolute -left-1 top-2 h-2 w-2 rounded-full bg-attention",
                   isStreaming && "motion-safe:animate-pulse",
                 )}
               />
-              <p className="font-mono text-[10px] tracking-[0.14em] text-amber/80">
-                {isStreaming ? "LIVE TRACE · STREAMING" : "LIVE TRACE"}
+              <p className="font-mono text-[10px] tracking-[0.14em] text-attention/85">
+                {isStreaming ? "LIVE TRACE · STREAMING" : "REASONING TRACE"}
               </p>
               <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {reasoning}

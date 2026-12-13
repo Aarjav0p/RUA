@@ -5,6 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 import { Composer } from "./Composer";
 
 describe("Composer", () => {
+  it("presents a flat command surface with visible send behavior", () => {
+    render(<Composer onSend={vi.fn()} />);
+
+    expect(screen.getByRole("form", { name: "Send a command to RUA" })).toBeInTheDocument();
+    expect(screen.getByText("ENTER TO SEND · SHIFT+ENTER FOR NEW LINE")).toBeInTheDocument();
+  });
+
   it("sends with Enter and inserts a newline with Shift+Enter", async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();

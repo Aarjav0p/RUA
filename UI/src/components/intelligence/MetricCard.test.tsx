@@ -4,6 +4,23 @@ import { describe, expect, it } from "vitest";
 import { MetricCard } from "./MetricCard";
 
 describe("MetricCard", () => {
+  it("renders a direct trend summary for the instrument row", () => {
+    render(
+      <MetricCard
+        metric={{
+          id: "messages",
+          label: "Messages",
+          value: 42,
+          delta: 12.5,
+          points: [18, 24, 42],
+          status: "12 this session",
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Trend 18 → 24 → 42")).toBeInTheDocument();
+  });
+
   it("renders the metric label, value, delta, and status", () => {
     render(
       <MetricCard

@@ -1,4 +1,4 @@
-import { AlertCircle, BrainCircuit, MessageSquareText } from "lucide-react";
+import { AlertCircle, BrainCircuit, Radio } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { Composer } from "@/components/conversation/Composer";
@@ -25,8 +25,7 @@ export function ConversationPanel({
 }: ConversationPanelProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const didInitialScrollRef = useRef(false);
-  const isBusy =
-    assistantState === "thinking" || assistantState === "replying";
+  const isBusy = assistantState === "thinking" || assistantState === "replying";
   const lastMessage = messages[messages.length - 1];
   const lastLen =
     (lastMessage?.content.length ?? 0) + (lastMessage?.reasoning?.length ?? 0);
@@ -56,27 +55,30 @@ export function ConversationPanel({
 
   return (
     <section aria-label="Conversation" className="flex min-h-full flex-col">
-      <div className="sticky top-0 z-10 border-b border-border bg-[rgba(7,10,18,0.72)] px-4 py-3 backdrop-blur-xl sm:px-8">
+      <div className="sticky top-0 z-10 border-b border-border bg-[#111116] px-4 py-2.5 sm:px-6">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/12 text-primary-soft">
-              <MessageSquareText className="h-4.5 w-4.5" aria-hidden="true" />
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[var(--radius-control)] border border-primary/35 bg-primary/10 text-primary-soft">
+              <Radio className="h-4 w-4" aria-hidden="true" />
             </span>
-            <div>
-              <h1 className="text-sm font-semibold">Current Thread</h1>
+            <div className="min-w-0">
+              <h1 className="truncate text-xs font-semibold tracking-[0.08em] text-foreground">
+                CURRENT CONVERSATION
+              </h1>
               <StatusDot
                 label={`${messages.length} messages · ${assistantState}`}
                 tone={statusTone}
-                pulse={assistantState === "thinking" || assistantState === "replying"}
+                pulse={isBusy}
               />
             </div>
           </div>
-          <span className="hidden items-center gap-1.5 rounded-full border border-primary/20 bg-primary/8 px-3 py-1.5 text-[11px] text-primary-soft sm:inline-flex">
+          <span className="hidden items-center gap-1.5 rounded-[var(--radius-control)] border border-success/25 bg-success/8 px-2.5 py-1.5 text-[11px] text-success sm:inline-flex">
             <BrainCircuit className="h-3.5 w-3.5" aria-hidden="true" />
             Memory linked
           </span>
         </div>
       </div>
+
       <div className="flex-1">
         <MessageThread
           messages={messages}
@@ -86,12 +88,13 @@ export function ConversationPanel({
         />
         <div ref={bottomRef} className="h-px" />
       </div>
-      <div className="sticky bottom-0 z-10 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-8 sm:px-8 sm:pb-5">
+
+      <div className="sticky bottom-0 z-10 border-t border-border bg-background/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-4">
         <div className="mx-auto max-w-3xl space-y-2.5">
           {errorMessage ? (
             <div
               role="alert"
-              className="flex items-center gap-2.5 rounded-2xl border border-danger/35 bg-danger/10 px-4 py-2.5 text-xs text-danger"
+              className="flex items-center gap-2.5 rounded-[var(--radius-control)] border border-danger/35 bg-danger/10 px-3 py-2.5 text-xs text-danger"
             >
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{errorMessage}</span>

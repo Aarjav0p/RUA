@@ -23,6 +23,10 @@ export function SignalCore({
     <span
       className={cn(
         "signal-core relative inline-grid place-items-center",
+        state === "idle" && "text-primary",
+        state === "thinking" && "text-amber",
+        state === "replying" && "text-attention",
+        state === "offline" && "text-danger",
         size === "sm" && "h-7 w-7",
         size === "md" && "h-10 w-10",
         size === "lg" && "h-16 w-16",
@@ -36,34 +40,12 @@ export function SignalCore({
         viewBox="0 0 48 48"
         className="h-full w-full overflow-visible"
       >
-        <defs>
-          <linearGradient id={`signal-${state}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="var(--cyan)" />
-            <stop offset="0.55" stopColor="var(--primary)" />
-            <stop offset="1" stopColor="var(--primary-soft)" />
-          </linearGradient>
-        </defs>
-        <circle
-          cx="24"
-          cy="24"
-          r="16"
-          fill="none"
-          stroke={`url(#signal-${state})`}
-          strokeWidth="1.5"
-          opacity="0.28"
-          className="signal-ring signal-ring--outer"
-        />
-        <circle
-          cx="24"
-          cy="24"
-          r="10"
-          fill="none"
-          stroke={`url(#signal-${state})`}
-          strokeWidth="2"
-          opacity="0.9"
-          className="signal-ring signal-ring--inner"
-        />
-        <circle cx="24" cy="24" r="3" fill="var(--cyan)" />
+        <circle cx="24" cy="24" r="18" fill="none" stroke="currentColor" strokeWidth="0.8" opacity="0.18" />
+        <circle cx="24" cy="24" r="12" fill="none" stroke="currentColor" strokeWidth="1" opacity="0.42" />
+        <circle cx="24" cy="24" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M24 3V45M3 24H45" fill="none" stroke="currentColor" strokeWidth="0.7" opacity="0.22" />
+        <path d="M24 12L28.5 27L24 36L19.5 27Z" fill="currentColor" opacity="0.9" />
+        <circle cx="24" cy="24" r="2" fill="var(--background)" stroke="currentColor" strokeWidth="1.5" />
       </svg>
     </span>
   );
