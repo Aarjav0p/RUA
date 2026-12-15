@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchMemory, setStoredToken, streamChat } from "./api";
+import {
+  captureTokenFromHash,
+  fetchMemory,
+  getStoredToken,
+  setStoredToken,
+  streamChat,
+  wasLoggedOut,
+} from "./api";
 
 describe("api client", () => {
   afterEach(() => {
@@ -76,5 +83,25 @@ describe("api client", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/memory?q=c%2B%2B+%2B+rust&include_retrieval=1");
     expect(new Headers(init?.headers).get("X-RUA-Token")).toBe("owner-secret");
+  });
+
+  it("captures #token links and persists explicit logout state", () => {
+    window.history.replaceState(null, "", "/?view=chat#token=owner%20secret");
+    captureTokenFromHash();
+
+    expect(getStoredToken()).toBe("owner secret");
+    expect(window.location.pathname).toBe("/");
+    expect(window.location.search).toBe("?view=chat");
+    expect(window.location.hash).toBe("");
+
+    setStoredToken("");
+    expect(getStoredToken()).toBe("");
+    expect(wasLoggedOut()).toBe(true);
+
+    setStoredToken("next-token");
+    expect(getStoredToken()).toBe("next-token");
+    expect(wasLoggedOut()).toBe(false);
+
+    window.history.replaceState(null, "", "/");
   });
 });

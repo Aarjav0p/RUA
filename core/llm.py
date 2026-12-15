@@ -5,6 +5,7 @@ import os
 from collections.abc import Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
@@ -15,7 +16,15 @@ from memory import (
     MemoryBackend,
     PostgresMemoryStore,
 )
-from plugins.tools import WEB_SEARCH_TOOL, run_search_tool
+from plugins.tools import (
+    ALL_TOOLS,
+    ClientContext,
+    client_context_scope,
+    current_client_context,
+    run_location_tool,
+    run_search_tool,
+    run_time_tool,
+)
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT_DIR / ".env")
@@ -31,8 +40,8 @@ MAX_TOOL_ROUNDS = 8
 
 _TOOL_CONTINUATION_PROMPT = (
     "Answer my previous message using the tool results above, or call "
-    "search_web again if you need more information. Cite the sources you "
-    "used as Markdown links."
+    "search_web again (or another tool) if you need more information. Cite any "
+    "web sources you used as Markdown links."
 )
 
 EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b"
@@ -56,8 +65,9 @@ How you speak:
 
 Using tools:
 - You have a `search_web` tool, and you alone decide when to use it. Search when it would make your answer better — current events, facts you are unsure of, sources worth citing — and answer directly when you already know enough. Search more than once when a question calls for it.
-- Cite the pages you used as Markdown links. Never invent a URL, a quote, or a source.
-- If the search fails or returns nothing useful, say so plainly and answer from what you know.
+- You have `get_current_time` and `get_current_location` tools for live date/time and the user's current location. Always use `get_current_time` (never `search_web`) for current date or time questions, passing an explicit IANA timezone when asked about a different city. Use `get_current_location` when asked where the user is or for a local query without an explicit city.
+- Cite the pages you used as Markdown links when using `search_web`. Never invent a URL, a quote, or a source.
+- If a tool fails or returns limited context (for example, browser geolocation was not shared), state that plainly without guessing.
 """
 
 client = OpenAI(api_key=API_KEY, base_url=DEFAULT_BASE_URL)
@@ -120,14 +130,39 @@ conversation_memory = ConversationMemory(
 )
 
 
-def _prepare_messages(prompt: str) -> list[dict[str, Any]]:
+def _format_runtime_context(client_context: ClientContext | None) -> str:
+    now_utc = datetime.now(timezone.utc)
+    lines = [f"Current UTC time: {now_utc.strftime('%Y-%m-%d %H:%M UTC')}"]
+    if client_context is not None:
+        if client_context.timezone:
+            lines.append(f"Client timezone: {client_context.timezone}")
+        if client_context.source == "web":
+            geo_line = f"Browser geolocation: {client_context.geolocation_status}"
+            if (
+                client_context.latitude is not None
+                and client_context.longitude is not None
+            ):
+                geo_line += " (coordinates available via get_current_location)"
+            lines.append(geo_line)
+    return "\n\nRuntime environment:\n" + "\n".join(lines)
+
+
+def _prepare_messages(
+    prompt: str, *, client_context: ClientContext | None = None
+) -> list[dict[str, Any]]:
     if not prompt.strip():
         raise ValueError("prompt must not be empty")
 
+    ctx = client_context if client_context is not None else current_client_context()
     user_message_id = conversation_memory.remember_user_message(prompt)
     context = conversation_memory.retrieve_context(prompt, user_message_id)
+    system_content = (
+        SYSTEM_PROMPT
+        + context.format_for_system_prompt()
+        + _format_runtime_context(ctx)
+    )
     return [
-        {"role": "system", "content": SYSTEM_PROMPT + context.format_for_system_prompt()},
+        {"role": "system", "content": system_content},
         *[{"role": message.role, "content": message.content} for message in context.history],
         {"role": "user", "content": prompt},
     ]
@@ -230,7 +265,7 @@ def _stream_round(
         "stream": True,
     }
     if allow_tools:
-        request["tools"] = [WEB_SEARCH_TOOL]
+        request["tools"] = list(ALL_TOOLS)
         request["tool_choice"] = "auto"
 
     stream = client.chat.completions.create(**request)
@@ -287,85 +322,98 @@ def _stream_round(
     return content_parts, thinking_parts, tool_calls
 
 
-def _run_tool_call(call: dict[str, str]) -> str:
+def _run_tool_call(
+    call: dict[str, str], *, client_context: ClientContext | None = None
+) -> str:
     """Execute one model tool call and return a JSON string for the tool message."""
-    if call["name"] != "search_web":
-        return json.dumps({"error": f"Unknown tool: {call['name']}"})
+    name = call["name"]
+    if name not in ("search_web", "get_current_time", "get_current_location"):
+        return json.dumps({"error": f"Unknown tool: {name}"})
     try:
         arguments = json.loads(call["arguments"] or "{}")
     except json.JSONDecodeError:
         return json.dumps({"error": "The tool arguments were not valid JSON."})
     if not isinstance(arguments, dict):
         return json.dumps({"error": "The tool arguments must be an object."})
-    return run_search_tool(arguments)
+    if name == "search_web":
+        return run_search_tool(arguments)
+    if name == "get_current_time":
+        return run_time_tool(arguments, client_context=client_context)
+    return run_location_tool(arguments, client_context=client_context)
 
 
-def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
-    """Stream thinking and content, searching the web when the model asks."""
-    messages = _prepare_messages(prompt)
-    thinking_parts: list[str] = []
-    tool_rounds = 0
-
-    content_parts, round_thinking, tool_calls = yield from _stream_round(
-        messages, allow_tools=True
-    )
-    thinking_parts.extend(round_thinking)
-
-    while tool_calls:
-        calls = [
-            tool_calls[index] for index in sorted(tool_calls) if tool_calls[index]["name"]
-        ]
-        if not calls:
-            break
-        allow_tools = tool_rounds < MAX_TOOL_ROUNDS
-        tool_rounds += 1
-        messages.append(
-            {
-                "role": "assistant",
-                "content": "".join(content_parts) or None,
-                "tool_calls": [
-                    {
-                        "id": call["id"] or f"call_{index}",
-                        "type": "function",
-                        "function": {
-                            "name": call["name"],
-                            "arguments": call["arguments"] or "{}",
-                        },
-                    }
-                    for index, call in enumerate(calls)
-                ],
-            }
-        )
-        for index, call in enumerate(calls):
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": call["id"] or f"call_{index}",
-                    "content": _run_tool_call(call),
-                }
-            )
-        # This model sometimes returns only reasoning after a tool result, so
-        # ask for the answer explicitly.
-        messages.append({"role": "user", "content": _TOOL_CONTINUATION_PROMPT})
+def stream_llm(
+    prompt: str, *, client_context: ClientContext | None = None
+) -> Iterator[LLMStreamEvent]:
+    """Stream thinking and content, calling tools when the model asks."""
+    ctx = client_context if client_context is not None else current_client_context()
+    with client_context_scope(ctx):
+        messages = _prepare_messages(prompt, client_context=ctx)
+        thinking_parts: list[str] = []
+        tool_rounds = 0
 
         content_parts, round_thinking, tool_calls = yield from _stream_round(
-            messages, allow_tools=allow_tools
+            messages, allow_tools=True
         )
-        if thinking_parts and round_thinking:
-            thinking_parts.append("\n\n")
         thinking_parts.extend(round_thinking)
-        if not allow_tools:
-            break
 
-    answer = "".join(content_parts).strip()
-    if not answer:
-        raise RuntimeError("The LLM returned an empty response.")
+        while tool_calls:
+            calls = [
+                tool_calls[index]
+                for index in sorted(tool_calls)
+                if tool_calls[index]["name"]
+            ]
+            if not calls:
+                break
+            allow_tools = tool_rounds < MAX_TOOL_ROUNDS
+            tool_rounds += 1
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": "".join(content_parts) or None,
+                    "tool_calls": [
+                        {
+                            "id": call["id"] or f"call_{index}",
+                            "type": "function",
+                            "function": {
+                                "name": call["name"],
+                                "arguments": call["arguments"] or "{}",
+                            },
+                        }
+                        for index, call in enumerate(calls)
+                    ],
+                }
+            )
+            for index, call in enumerate(calls):
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call["id"] or f"call_{index}",
+                        "content": _run_tool_call(call, client_context=ctx),
+                    }
+                )
+            # This model sometimes returns only reasoning after a tool result, so
+            # ask for the answer explicitly.
+            messages.append({"role": "user", "content": _TOOL_CONTINUATION_PROMPT})
 
-    thinking = "".join(thinking_parts).strip() or None
-    conversation_memory.remember_assistant_message(answer, thinking=thinking)
-    yield LLMStreamEvent(
-        kind="done",
-        response=LLMResponse(content=answer, thinking=thinking),
-    )
+            content_parts, round_thinking, tool_calls = yield from _stream_round(
+                messages, allow_tools=allow_tools
+            )
+            if thinking_parts and round_thinking:
+                thinking_parts.append("\n\n")
+            thinking_parts.extend(round_thinking)
+            if not allow_tools:
+                break
+
+        answer = "".join(content_parts).strip()
+        if not answer:
+            raise RuntimeError("The LLM returned an empty response.")
+
+        thinking = "".join(thinking_parts).strip() or None
+        conversation_memory.remember_assistant_message(answer, thinking=thinking)
+        yield LLMStreamEvent(
+            kind="done",
+            response=LLMResponse(content=answer, thinking=thinking),
+        )
 
 

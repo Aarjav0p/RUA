@@ -42,6 +42,7 @@ from core.llm import (  # noqa: E402
     memory_store,
     stream_llm,
 )
+from plugins.tools import ClientContext, client_context_scope  # noqa: E402
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = int(os.getenv("RUA_UI_PORT", "8000"))
@@ -500,19 +501,24 @@ def create_app() -> Flask:
             return jsonify({"error": "Message must not be empty."}), 400
 
         prompt = prompt.strip()
+        raw_client_context = payload.get("client_context")
+        if raw_client_context is None:
+            raw_client_context = payload.get("clientContext")
+        client_context = ClientContext.from_payload(raw_client_context)
 
         def generate():
             final_response = None
             turn_start = time.perf_counter()
             with _chat_lock:
                 try:
-                    for event in stream_llm(prompt):
-                        if event.kind == "thinking":
-                            yield _format_sse("thinking", {"delta": event.delta})
-                        elif event.kind == "content":
-                            yield _format_sse("content", {"delta": event.delta})
-                        elif event.kind == "done":
-                            final_response = event.response
+                    with client_context_scope(client_context):
+                        for event in stream_llm(prompt):
+                            if event.kind == "thinking":
+                                yield _format_sse("thinking", {"delta": event.delta})
+                            elif event.kind == "content":
+                                yield _format_sse("content", {"delta": event.delta})
+                            elif event.kind == "done":
+                                final_response = event.response
 
                     if final_response is None:
                         raise RuntimeError(

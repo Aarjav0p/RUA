@@ -1,21 +1,29 @@
 """Server-side tool integrations for RUA.
 
-The first tool is Context.dev web search: a natural-language query in, a ranked
-list of web results out, optionally scraped to clean Markdown for grounding.
-The API key is read from ``CONTEXT_DEV_API_KEY`` and never leaves the process.
+Provides Context.dev web search (`search_web`) alongside live timezone-aware
+date/time (`get_current_time`) and client-backed location lookup
+(`get_current_location`).
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import contextvars
 import json
+import math
 import os
 import sys
 import threading
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
+from datetime import datetime, timezone as dt_timezone
 from pathlib import Path
-from typing import Any, Literal, Sequence
+from typing import Any, Iterator, Literal, Sequence
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from context.dev import (
     APIConnectionError,
@@ -38,6 +46,18 @@ CACHE_TTL_SECONDS = 600
 CACHE_MAX_ENTRIES = 64
 TOOL_MAX_RESULTS = 5
 TOOL_MAX_MARKDOWN_CHARACTERS = 4_000
+GEOCODE_TIMEOUT_SECONDS = 6.0
+GEOCODE_URL = "https://nominatim.openstreetmap.org/reverse"
+GEOCODE_USER_AGENT = "RUA/1.0 (personal-assistant; reverse-geocode)"
+
+GeolocationStatus = Literal[
+    "granted",
+    "denied",
+    "prompt",
+    "not_shared",
+    "unavailable",
+    "error",
+]
 
 Freshness = Literal["last_24_hours", "last_week", "last_month", "last_year"]
 FRESHNESS_VALUES: tuple[Freshness, ...] = (
@@ -127,12 +147,171 @@ WEB_SEARCH_TOOL: dict[str, Any] = {
     },
 }
 
+GET_CURRENT_TIME_TOOL: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": "get_current_time",
+        "description": (
+            "Get the exact live current date, time, weekday, and UTC offset from the "
+            "system clock for the user's timezone or a specific IANA timezone. Use "
+            "this instead of search_web whenever asked for the current date or time."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "timezone": {
+                    "type": "string",
+                    "description": (
+                        "Optional IANA timezone name (for example 'Asia/Kolkata', "
+                        "'America/New_York', or 'UTC'). Omit to use the user's "
+                        "current client timezone."
+                    ),
+                },
+            },
+            "additionalProperties": False,
+        },
+    },
+}
+
+GET_CURRENT_LOCATION_TOOL: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": "get_current_location",
+        "description": (
+            "Get the user's current city/region location from shared browser "
+            "geolocation (or report its permission/timezone fallback when browser "
+            "location has not been shared)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+    },
+}
+
+ALL_TOOLS: tuple[dict[str, Any], ...] = (
+    WEB_SEARCH_TOOL,
+    GET_CURRENT_TIME_TOOL,
+    GET_CURRENT_LOCATION_TOOL,
+)
+
+
+@dataclass(frozen=True)
+class ClientContext:
+    """Per-request client timezone and optional browser geolocation coordinates."""
+
+    source: Literal["web", "cli"] = "web"
+    timezone: str | None = None
+    locale: str | None = None
+    geolocation_status: GeolocationStatus = "not_shared"
+    latitude: float | None = None
+    longitude: float | None = None
+    accuracy_meters: float | None = None
+
+    @classmethod
+    def from_payload(cls, raw: Any) -> "ClientContext":
+        """Normalize untrusted JSON client_context payload into safe fields."""
+        if not isinstance(raw, dict):
+            return cls()
+
+        tz_name: str | None = None
+        raw_tz = raw.get("timezone")
+        if isinstance(raw_tz, str):
+            candidate = raw_tz.strip()
+            if candidate and len(candidate) <= 80:
+                try:
+                    ZoneInfo(candidate)
+                    tz_name = candidate
+                except ZoneInfoNotFoundError:
+                    tz_name = None
+
+        locale: str | None = None
+        raw_locale = raw.get("locale")
+        if isinstance(raw_locale, str):
+            cleaned_locale = raw_locale.strip()
+            if cleaned_locale and len(cleaned_locale) <= 32:
+                locale = cleaned_locale
+
+        geo_raw = raw.get("geolocation")
+        geo_status: GeolocationStatus = "not_shared"
+        lat: float | None = None
+        lon: float | None = None
+        accuracy: float | None = None
+        if isinstance(geo_raw, dict):
+            raw_status = geo_raw.get("status")
+            if raw_status in (
+                "granted",
+                "denied",
+                "prompt",
+                "not_shared",
+                "unavailable",
+                "error",
+            ):
+                geo_status = raw_status
+            raw_lat = geo_raw.get("latitude")
+            raw_lon = geo_raw.get("longitude")
+            if (
+                isinstance(raw_lat, (int, float))
+                and not isinstance(raw_lat, bool)
+                and isinstance(raw_lon, (int, float))
+                and not isinstance(raw_lon, bool)
+                and math.isfinite(raw_lat)
+                and math.isfinite(raw_lon)
+                and -90.0 <= raw_lat <= 90.0
+                and -180.0 <= raw_lon <= 180.0
+            ):
+                lat = float(raw_lat)
+                lon = float(raw_lon)
+                geo_status = "granted"
+            raw_acc = geo_raw.get("accuracy_meters", geo_raw.get("accuracyMeters"))
+            if (
+                isinstance(raw_acc, (int, float))
+                and not isinstance(raw_acc, bool)
+                and math.isfinite(raw_acc)
+                and raw_acc >= 0.0
+            ):
+                accuracy = float(raw_acc)
+
+        return cls(
+            source="web",
+            timezone=tz_name,
+            locale=locale,
+            geolocation_status=geo_status,
+            latitude=lat,
+            longitude=lon,
+            accuracy_meters=accuracy,
+        )
+
+
+_client_context_var: contextvars.ContextVar[ClientContext | None] = (
+    contextvars.ContextVar("rua_client_context", default=None)
+)
+
+
+@contextlib.contextmanager
+def client_context_scope(context: ClientContext | None) -> Iterator[None]:
+    """Bind per-turn client location/timezone context across tool execution."""
+    token = _client_context_var.set(context)
+    try:
+        yield
+    finally:
+        _client_context_var.reset(token)
+
+
+def current_client_context() -> ClientContext | None:
+    """Return the active turn's client context, if any."""
+    return _client_context_var.get()
+
 
 _client_state: tuple[str, ContextDev] | None = None
 _client_lock = threading.Lock()
 
 _cache: dict[str, tuple[float, tuple[WebResult, ...]]] = {}
 _cache_lock = threading.Lock()
+
+_geocode_cache: dict[tuple[float, float], tuple[float, dict[str, Any]]] = {}
+_geocode_lock = threading.Lock()
 
 
 def _api_key() -> str:
@@ -241,6 +420,8 @@ def clear_cache() -> None:
     """Drop cached searches, for tests or a caller that needs fresh data."""
     with _cache_lock:
         _cache.clear()
+    with _geocode_lock:
+        _geocode_cache.clear()
 
 
 def search_web(
@@ -357,6 +538,228 @@ def run_search_tool(arguments: dict[str, Any]) -> str:
     except (WebSearchError, ValueError) as exc:
         return json.dumps({"error": str(exc)})
     return format_results_for_model(results)
+
+
+def _format_utc_offset(moment: datetime) -> str:
+    offset = moment.utcoffset()
+    if offset is None:
+        return "+00:00"
+    total_minutes = int(offset.total_seconds() // 60)
+    sign = "+" if total_minutes >= 0 else "-"
+    hours, minutes = divmod(abs(total_minutes), 60)
+    return f"{sign}{hours:02d}:{minutes:02d}"
+
+
+def get_current_time(
+    timezone_name: str | None = None,
+    *,
+    client_context: ClientContext | None = None,
+) -> dict[str, Any]:
+    """Return live UTC and localized date/time details."""
+    ctx = client_context if client_context is not None else current_client_context()
+    now_utc = datetime.now(dt_timezone.utc)
+
+    source: str
+    if timezone_name is not None and timezone_name.strip():
+        requested_tz = timezone_name.strip()
+        try:
+            zone = ZoneInfo(requested_tz)
+        except ZoneInfoNotFoundError:
+            return {"error": f"Unknown IANA timezone: {requested_tz}"}
+        local_dt = now_utc.astimezone(zone)
+        resolved_tz = requested_tz
+        source = "requested_timezone"
+    elif ctx is not None and ctx.timezone:
+        try:
+            zone = ZoneInfo(ctx.timezone)
+        except ZoneInfoNotFoundError:
+            return {"error": f"Unknown client timezone: {ctx.timezone}"}
+        local_dt = now_utc.astimezone(zone)
+        resolved_tz = ctx.timezone
+        source = "client_timezone"
+    elif ctx is not None and ctx.source == "cli":
+        local_dt = now_utc.astimezone()
+        tzinfo = local_dt.tzinfo
+        resolved_tz = getattr(tzinfo, "key", None) or local_dt.tzname() or "local"
+        source = "local_cli_clock"
+    else:
+        local_dt = now_utc
+        resolved_tz = "UTC"
+        source = "server_utc_fallback"
+
+    return {
+        "timezone": resolved_tz,
+        "source": source,
+        "date": local_dt.strftime("%Y-%m-%d"),
+        "time": local_dt.strftime("%H:%M:%S"),
+        "time_12h": local_dt.strftime("%I:%M:%S %p").lstrip("0"),
+        "weekday": local_dt.strftime("%A"),
+        "utc_offset": _format_utc_offset(local_dt),
+        "iso": local_dt.isoformat(timespec="seconds"),
+        "utc_iso": now_utc.isoformat(timespec="seconds"),
+    }
+
+
+def run_time_tool(
+    arguments: dict[str, Any],
+    *,
+    client_context: ClientContext | None = None,
+) -> str:
+    """Execute a ``get_current_time`` tool call and return a JSON string."""
+    raw_tz = arguments.get("timezone")
+    if raw_tz is not None and not isinstance(raw_tz, str):
+        return json.dumps({"error": "timezone must be a string"})
+    return json.dumps(
+        get_current_time(raw_tz, client_context=client_context),
+        ensure_ascii=False,
+    )
+
+
+def _fetch_reverse_geocode_json(lat: float, lon: float) -> dict[str, Any]:
+    params = urllib.parse.urlencode(
+        {
+            "format": "jsonv2",
+            "lat": f"{lat:.5f}",
+            "lon": f"{lon:.5f}",
+            "zoom": "10",
+            "addressdetails": "1",
+            "accept-language": "en",
+        }
+    )
+    req = urllib.request.Request(
+        f"{GEOCODE_URL}?{params}",
+        headers={"User-Agent": GEOCODE_USER_AGENT},
+    )
+    with urllib.request.urlopen(req, timeout=GEOCODE_TIMEOUT_SECONDS) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _reverse_geocode(lat: float, lon: float) -> dict[str, Any]:
+    cache_key = (round(lat, 3), round(lon, 3))
+    now_mono = time.monotonic()
+    with _geocode_lock:
+        entry = _geocode_cache.get(cache_key)
+        if entry is not None and entry[0] > now_mono:
+            return dict(entry[1])
+
+    raw = _fetch_reverse_geocode_json(lat, lon)
+    address = raw.get("address") if isinstance(raw, dict) else None
+    if not isinstance(address, dict):
+        address = {}
+
+    city = (
+        address.get("city")
+        or address.get("town")
+        or address.get("village")
+        or address.get("municipality")
+        or address.get("city_district")
+        or address.get("state_district")
+        or address.get("county")
+    )
+    state = address.get("state") or address.get("region")
+    country = address.get("country")
+    country_code = address.get("country_code")
+    parts = [part for part in (city, state, country) if isinstance(part, str) and part.strip()]
+    display_name = ", ".join(parts) or (
+        raw.get("display_name") if isinstance(raw.get("display_name"), str) else None
+    )
+
+    resolved: dict[str, Any] = {}
+    if city:
+        resolved["city"] = city
+    if state:
+        resolved["state"] = state
+    if country:
+        resolved["country"] = country
+    if country_code:
+        resolved["country_code"] = str(country_code).lower()
+    if display_name:
+        resolved["display_name"] = display_name
+
+    with _geocode_lock:
+        if len(_geocode_cache) >= CACHE_MAX_ENTRIES:
+            oldest = min(_geocode_cache, key=lambda item: _geocode_cache[item][0])
+            del _geocode_cache[oldest]
+        _geocode_cache[cache_key] = (now_mono + CACHE_TTL_SECONDS, resolved)
+    return resolved
+
+
+def get_current_location(
+    *,
+    client_context: ClientContext | None = None,
+) -> dict[str, Any]:
+    """Return user location from browser geolocation or explain the fallback."""
+    ctx = client_context if client_context is not None else current_client_context()
+
+    if ctx is not None and ctx.latitude is not None and ctx.longitude is not None:
+        payload: dict[str, Any] = {
+            "location_available": True,
+            "source": "browser_geolocation",
+            "latitude": round(ctx.latitude, 4),
+            "longitude": round(ctx.longitude, 4),
+        }
+        if ctx.accuracy_meters is not None:
+            payload["accuracy_meters"] = round(ctx.accuracy_meters)
+        if ctx.timezone:
+            payload["timezone"] = ctx.timezone
+        if ctx.locale:
+            payload["locale"] = ctx.locale
+        try:
+            payload.update(_reverse_geocode(ctx.latitude, ctx.longitude))
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
+            payload["geocode_error"] = f"Reverse geocoding failed: {exc}"
+        return payload
+
+    if ctx is not None and ctx.source == "cli":
+        local_dt = datetime.now(dt_timezone.utc).astimezone()
+        tz_key = getattr(local_dt.tzinfo, "key", None) or local_dt.tzname() or "local"
+        return {
+            "location_available": False,
+            "source": "cli",
+            "timezone": tz_key,
+            "note": (
+                "Exact geolocation requires browser Geolocation in the Web UI. "
+                "Only the local machine timezone is available in terminal CLI."
+            ),
+        }
+
+    status: str = ctx.geolocation_status if ctx is not None else "not_shared"
+    fallback: dict[str, Any] = {
+        "location_available": False,
+        "source": "timezone_fallback" if (ctx and ctx.timezone) else "unavailable",
+        "permission_state": status,
+    }
+    if ctx is not None and ctx.timezone:
+        fallback["timezone"] = ctx.timezone
+    if ctx is not None and ctx.locale:
+        fallback["locale"] = ctx.locale
+    if status == "denied":
+        fallback["note"] = (
+            "Browser geolocation permission was denied; only browser timezone is available."
+        )
+    elif status in ("unavailable", "error"):
+        fallback["note"] = (
+            "Browser geolocation could not be determined; only browser timezone is available."
+        )
+    else:
+        fallback["note"] = (
+            "The user has not shared browser geolocation yet. Ask them to click "
+            "the location control in RUA or share their city."
+        )
+    return fallback
+
+
+def run_location_tool(
+    arguments: dict[str, Any],
+    *,
+    client_context: ClientContext | None = None,
+) -> str:
+    """Execute a ``get_current_location`` tool call and return a JSON string."""
+    _ = arguments
+    return json.dumps(
+        get_current_location(client_context=client_context),
+        ensure_ascii=False,
+    )
 
 
 def _coerce_int(value: Any) -> int:

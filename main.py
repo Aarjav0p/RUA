@@ -1,6 +1,7 @@
 import sys
 
 from core.llm import stream_llm
+from plugins.tools import ClientContext, client_context_scope
 
 
 def _dim(text: str) -> str:
@@ -13,19 +14,20 @@ def _run_turn(prompt: str) -> None:
     started_thinking = False
     started_content = False
 
-    for event in stream_llm(prompt):
-        if event.kind == "thinking":
-            if not started_thinking:
-                print(_dim("\n[Thinking]"), flush=True)
-                started_thinking = True
-            print(_dim(event.delta), end="", flush=True)
-        elif event.kind == "content":
-            if not started_content:
-                if started_thinking:
-                    print(_dim("\n[/Thinking]\n"), flush=True)
-                print("RUA: ", end="", flush=True)
-                started_content = True
-            print(event.delta, end="", flush=True)
+    with client_context_scope(ClientContext(source="cli")):
+        for event in stream_llm(prompt):
+            if event.kind == "thinking":
+                if not started_thinking:
+                    print(_dim("\n[Thinking]"), flush=True)
+                    started_thinking = True
+                print(_dim(event.delta), end="", flush=True)
+            elif event.kind == "content":
+                if not started_content:
+                    if started_thinking:
+                        print(_dim("\n[/Thinking]\n"), flush=True)
+                    print("RUA: ", end="", flush=True)
+                    started_content = True
+                print(event.delta, end="", flush=True)
 
     if not started_content:
         print("RUA: ", end="", flush=True)

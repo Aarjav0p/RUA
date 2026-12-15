@@ -1,4 +1,3 @@
-import { KeyRound } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -6,13 +5,11 @@ import {
   useEffect,
   useRef,
   useState,
-  type FormEvent,
 } from "react";
 
 import { DashboardView } from "@/components/dashboard/DashboardView";
 import { AppShell } from "@/components/layout/AppShell";
-import { Button } from "@/components/primitives/Button";
-import { Panel } from "@/components/primitives/Panel";
+import { UnlockScreen } from "@/components/UnlockScreen";
 import {
   ApiError,
   clearMemory,
@@ -21,7 +18,16 @@ import {
   getStoredToken,
   setStoredToken,
   streamChat,
+  wasLoggedOut,
 } from "@/lib/api";
+import {
+  buildChatClientContext,
+  getLocationSharingPreference,
+  queryGeolocationPermission,
+  requestBrowserLocation,
+  setLocationSharingPreference,
+  type ClientLocationState,
+} from "@/lib/location";
 import type {
   AssistantState,
   ChatMessage,
@@ -84,35 +90,53 @@ export function App() {
     null,
   );
   const [memoryBusy, setMemoryBusy] = useState(false);
-  const [authRequired, setAuthRequired] = useState(false);
+  const [locked, setLocked] = useState(
+    () => Boolean(getStoredToken()) || wasLoggedOut(),
+  );
   const [authError, setAuthError] = useState<string | null>(null);
-  const [tokenInput, setTokenInput] = useState("");
+  const [isUnlocking, setIsUnlocking] = useState(false);
   const [hasStoredToken, setHasStoredToken] = useState(() =>
     Boolean(getStoredToken()),
   );
+  const initialLockedRef = useRef(locked);
+  const [locationState, setLocationState] = useState<ClientLocationState>({
+    status: "not_shared",
+  });
+  const locationStateRef = useRef<ClientLocationState>(locationState);
+  locationStateRef.current = locationState;
   const factRefreshTimerRef = useRef<number | null>(null);
 
+  const lockForAuthFailure = useCallback((hadToken: boolean) => {
+    if (hadToken) setStoredToken("");
+    setHasStoredToken(false);
+    setLocked(true);
+    setAuthError(hadToken ? "That token was not accepted." : null);
+    setAssistantState("offline");
+  }, []);
+
   const loadDashboard = useCallback(
-    async (options?: { signal?: AbortSignal; background?: boolean }) => {
+    async (options?: {
+      signal?: AbortSignal;
+      background?: boolean;
+    }): Promise<boolean> => {
       try {
         const next = await fetchDashboard(options?.signal);
         setSnapshot(next);
         setAssistantState(next.session.assistantState);
         setConversationError(null);
-        setAuthRequired(false);
+        setLocked(false);
         setAuthError(null);
+        return true;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
-          return;
+          return false;
         }
         if (error instanceof ApiError && error.authRequired) {
-          setAuthRequired(true);
-          setAuthError(error.message);
-          setAssistantState("offline");
-          return;
+          lockForAuthFailure(Boolean(getStoredToken()));
+          return false;
         }
         if (options?.background) {
-          return;
+          return false;
         }
         const message =
           error instanceof Error
@@ -120,14 +144,19 @@ export function App() {
             : "Unable to reach the RUA backend server.";
         setConversationError(message);
         setAssistantState("offline");
+        return false;
       } finally {
         setIsLoading(false);
       }
     },
-    [],
+    [lockForAuthFailure],
   );
 
   useEffect(() => {
+    if (initialLockedRef.current) {
+      setIsLoading(false);
+      return;
+    }
     const controller = new AbortController();
     void loadDashboard({ signal: controller.signal });
     return () => {
@@ -137,6 +166,54 @@ export function App() {
       }
     };
   }, [loadDashboard]);
+
+  useEffect(() => {
+    let active = true;
+    async function syncInitialLocation() {
+      const pref = getLocationSharingPreference();
+      if (pref === "disabled") return;
+      const perm = await queryGeolocationPermission();
+      if (!active) return;
+      if (perm === "denied") {
+        setLocationState({
+          status: "denied",
+          errorMessage: "Location permission was denied in your browser.",
+        });
+        return;
+      }
+      if (perm === "granted" || (perm === null && pref === "enabled")) {
+        const next = await requestBrowserLocation();
+        if (active) {
+          setLocationState(next);
+        }
+      }
+    }
+    void syncInitialLocation();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleRequestLocation = useCallback(async () => {
+    if (locationStateRef.current.status === "requesting") return;
+    setLocationState((current) => ({ ...current, status: "requesting", errorMessage: undefined }));
+    const next = await requestBrowserLocation();
+    setLocationSharingPreference(next.status === "granted" ? "enabled" : null);
+    setLocationState(next);
+  }, []);
+
+  const handleDisableLocation = useCallback(() => {
+    setLocationSharingPreference("disabled");
+    setLocationState({ status: "not_shared" });
+  }, []);
+
+  const handleToggleLocation = useCallback(() => {
+    if (locationStateRef.current.status === "granted") {
+      handleDisableLocation();
+      return;
+    }
+    void handleRequestLocation();
+  }, [handleDisableLocation, handleRequestLocation]);
 
   const handleSendMessage = useCallback(
     async (rawText: string) => {
@@ -179,8 +256,10 @@ export function App() {
       setConversationError(null);
 
       try {
-        await streamChat(prompt, {
-          onThinkingDelta: (delta) => {
+        await streamChat(
+          prompt,
+          {
+            onThinkingDelta: (delta) => {
             setAssistantState("thinking");
             setSnapshot((current) => ({
               ...current,
@@ -254,12 +333,13 @@ export function App() {
             }));
             setAssistantState("idle");
           },
-        });
+        },
+        undefined,
+        buildChatClientContext(locationStateRef.current),
+      );
       } catch (error) {
         if (error instanceof ApiError && error.authRequired) {
-          setAuthRequired(true);
-          setAuthError(error.message);
-          setAssistantState("offline");
+          lockForAuthFailure(Boolean(getStoredToken()));
           return;
         }
         const errorText =
@@ -283,7 +363,7 @@ export function App() {
         setAssistantState("idle");
       }
     },
-    [assistantState, loadDashboard],
+    [assistantState, loadDashboard, lockForAuthFailure],
   );
 
   const handleSearchMemory = useCallback(async (query: string) => {
@@ -330,22 +410,54 @@ export function App() {
     }
   }, [loadDashboard]);
 
-  const handleSaveToken = useCallback(
+  const handleUnlock = useCallback(
     async (token: string) => {
-      setStoredToken(token);
-      setHasStoredToken(Boolean(token.trim()));
+      const trimmed = token.trim();
+      if (!trimmed) return;
+
+      setIsUnlocking(true);
+      setAuthError(null);
+      setStoredToken(trimmed);
+      setHasStoredToken(true);
       setIsLoading(true);
-      await loadDashboard();
+      try {
+        const loaded = await loadDashboard();
+        if (!loaded && getStoredToken()) {
+          setAuthError("Cannot reach the RUA server. Try again.");
+        }
+      } finally {
+        setIsUnlocking(false);
+      }
     },
     [loadDashboard],
   );
 
-  async function handleUnlockSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!tokenInput.trim()) return;
-    await handleSaveToken(tokenInput);
-    setTokenInput("");
-  }
+  const handleUnlockSaved = useCallback(() => {
+    const saved = getStoredToken();
+    if (saved) void handleUnlock(saved);
+  }, [handleUnlock]);
+
+  const handleLogout = useCallback(() => {
+    setStoredToken("");
+    setHasStoredToken(false);
+    setAuthError(null);
+    setLocked(true);
+    setDestination("conversation");
+    setSnapshot(INITIAL_SNAPSHOT);
+    setConversationError(null);
+    setAssistantState("offline");
+  }, []);
+
+  const handleSaveToken = useCallback(
+    async (token: string) => {
+      if (!token.trim()) {
+        handleLogout();
+        return;
+      }
+      await handleUnlock(token);
+    },
+    [handleLogout, handleUnlock],
+  );
 
   const liveSnapshot: DashboardSnapshot = {
     ...snapshot,
@@ -355,80 +467,46 @@ export function App() {
     },
   };
 
+  if (locked) {
+    return (
+      <UnlockScreen
+        hasStoredToken={hasStoredToken}
+        error={authError}
+        isUnlocking={isUnlocking}
+        onUnlock={(token) => void handleUnlock(token)}
+        onUnlockSaved={handleUnlockSaved}
+        onClearError={() => setAuthError(null)}
+      />
+    );
+  }
+
   return (
     <AppShell
       assistantState={assistantState}
       destination={destination}
       onDestinationChange={setDestination}
+      onLogout={handleLogout}
       conversation={
-        authRequired ? (
-          <section
-            aria-label="Unlock RUA"
-            className="mx-auto flex min-h-full max-w-md items-center px-4 py-12"
-          >
-            <Panel
-              title="Owner Access Required"
-              description="Enter your configured RUA_ACCESS_TOKEN to unlock this instance."
-              className="w-full"
-            >
-              <form onSubmit={handleUnlockSubmit} className="space-y-4">
-                <div>
-                  <label
-                    htmlFor="unlock-token"
-                    className="mb-1.5 block text-xs font-medium text-muted-foreground"
-                  >
-                    Access token
-                  </label>
-                  <div className="relative">
-                    <KeyRound
-                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="unlock-token"
-                      name="token"
-                      type="password"
-                      required
-                      autoComplete="current-password"
-                      aria-invalid={authError ? "true" : undefined}
-                      value={tokenInput}
-                      onChange={(event) => setTokenInput(event.target.value)}
-                      placeholder="Enter RUA_ACCESS_TOKEN"
-                      className="h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface-soft pr-3 pl-9 text-sm text-foreground placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-soft"
-                    />
-                  </div>
-                </div>
-                {authError ? (
-                  <p role="alert" className="text-xs text-danger">
-                    {authError}
-                  </p>
-                ) : null}
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={!tokenInput.trim()}
-                >
-                  Unlock RUA
-                </Button>
-              </form>
-            </Panel>
-          </section>
-        ) : (
-          <DashboardView
-            snapshot={liveSnapshot}
-            destination={destination}
-            onSendMessage={handleSendMessage}
-            isLoading={isLoading}
-            isOffline={assistantState === "offline"}
-            conversationError={conversationError}
-            onSearchMemory={handleSearchMemory}
-            onClearMemory={handleClearMemory}
-            onRefreshDashboard={() => loadDashboard()}
-            memoryBusy={memoryBusy}
-            hasStoredToken={hasStoredToken}
-            onSaveToken={handleSaveToken}
-          />
-        )
+        <DashboardView
+          snapshot={liveSnapshot}
+          destination={destination}
+          onSendMessage={handleSendMessage}
+          isLoading={isLoading}
+          isOffline={assistantState === "offline"}
+          conversationError={conversationError}
+          onSearchMemory={handleSearchMemory}
+          onClearMemory={handleClearMemory}
+          onRefreshDashboard={async () => {
+            await loadDashboard();
+          }}
+          memoryBusy={memoryBusy}
+          hasStoredToken={hasStoredToken}
+          onSaveToken={handleSaveToken}
+          locationState={locationState}
+          onToggleLocation={handleToggleLocation}
+          onRefreshLocation={() => void handleRequestLocation()}
+          onDisableLocation={handleDisableLocation}
+        />
       }
       intelligence={
         <Suspense

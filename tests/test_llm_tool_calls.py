@@ -228,6 +228,59 @@ class StreamToolCallTests(unittest.TestCase):
             {"error": "The tool arguments were not valid JSON."},
         )
 
+    def test_executes_time_and_location_tools_with_client_context(self) -> None:
+        completions = FakeCompletions(
+            [
+                [
+                    chunk(
+                        tool_calls=[
+                            tool_call(index=0, call_id="call_t", name="get_current_time", arguments="{}"),
+                            tool_call(index=1, call_id="call_l", name="get_current_location", arguments="{}"),
+                        ]
+                    )
+                ],
+                [chunk(content="It is 10:00 PM IST in Jaipur, sir.")],
+            ]
+        )
+        ctx = llm.ClientContext(
+            timezone="Asia/Kolkata",
+            geolocation_status="granted",
+            latitude=26.9124,
+            longitude=75.7873,
+        )
+
+        with mock.patch.object(
+            llm,
+            "run_time_tool",
+            return_value='{"timezone": "Asia/Kolkata", "time": "22:00:00"}',
+        ) as run_time, mock.patch.object(
+            llm,
+            "run_location_tool",
+            return_value='{"location_available": true, "city": "Jaipur"}',
+        ) as run_loc:
+            fake_client = SimpleNamespace(
+                chat=SimpleNamespace(completions=completions)
+            )
+            with mock.patch.object(llm, "client", fake_client):
+                events = list(llm.stream_llm("Time and place?", client_context=ctx))
+
+        run_time.assert_called_once_with({}, client_context=ctx)
+        run_loc.assert_called_once_with({}, client_context=ctx)
+
+        first, second = completions.requests
+        tool_names = [tool["function"]["name"] for tool in first["tools"]]
+        self.assertEqual(
+            tool_names, ["search_web", "get_current_time", "get_current_location"]
+        )
+        self.assertIn("Current UTC time:", first["messages"][0]["content"])
+        self.assertIn("Client timezone: Asia/Kolkata", first["messages"][0]["content"])
+        tool_contents = [
+            msg["content"] for msg in second["messages"] if msg["role"] == "tool"
+        ]
+        self.assertIn("22:00:00", tool_contents[0])
+        self.assertIn("Jaipur", tool_contents[1])
+        self.assertEqual(events[-1].response.content, "It is 10:00 PM IST in Jaipur, sir.")
+
 
 if __name__ == "__main__":
     unittest.main()

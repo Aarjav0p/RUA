@@ -14,6 +14,7 @@ interface AppShellProps {
   onDestinationChange: (destination: DashboardDestination) => void;
   conversation: ReactNode;
   intelligence: ReactNode;
+  onLogout?: () => void;
 }
 
 export function AppShell({
@@ -22,6 +23,7 @@ export function AppShell({
   onDestinationChange,
   conversation,
   intelligence,
+  onLogout,
 }: AppShellProps) {
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -44,6 +46,7 @@ export function AppShell({
             workspaceOpen={workspaceOpen}
             onOpenWorkspace={() => setWorkspaceOpen(true)}
             workspaceTriggerRef={triggerRef}
+            onLogout={onLogout}
           />
           <div className="flex min-h-0 flex-1 overflow-hidden">
             <main

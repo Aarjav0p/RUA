@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
 import { mockDashboard } from "@/data/mockDashboard";
 
@@ -57,5 +58,35 @@ describe("DashboardView", () => {
     expect(within(settings).getByText("Focused Chat")).toBeInTheDocument();
     expect(within(settings).getByText("Reduced motion")).toBeInTheDocument();
     expect(within(settings).getByText("System preference")).toBeInTheDocument();
+  });
+
+  it("shows location sharing status and controls in settings", async () => {
+    const user = userEvent.setup();
+    const onRefreshLocation = vi.fn();
+    const onDisableLocation = vi.fn();
+
+    render(
+      <DashboardView
+        snapshot={mockDashboard}
+        destination="settings"
+        locationState={{
+          status: "granted",
+          latitude: 26.9124,
+          longitude: 75.7873,
+        }}
+        onRefreshLocation={onRefreshLocation}
+        onDisableLocation={onDisableLocation}
+      />,
+    );
+
+    const settings = screen.getByRole("region", { name: "Settings" });
+    expect(within(settings).getByText("Location & Timezone")).toBeInTheDocument();
+    expect(within(settings).getByText("Shared (26.91, 75.79)")).toBeInTheDocument();
+
+    await user.click(within(settings).getByRole("button", { name: "Refresh location" }));
+    expect(onRefreshLocation).toHaveBeenCalledTimes(1);
+
+    await user.click(within(settings).getByRole("button", { name: "Disable sharing" }));
+    expect(onDisableLocation).toHaveBeenCalledTimes(1);
   });
 });

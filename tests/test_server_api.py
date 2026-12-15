@@ -10,6 +10,7 @@ os.environ.setdefault("RUA_DATABASE_URL", "postgresql://u:p@127.0.0.1:1/rua")
 import UI.server as server
 from core.llm import LLMResponse, LLMStreamEvent
 from memory.store import HistoryMessage, MemoryFact
+from plugins.tools import current_client_context
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -169,6 +170,43 @@ class ServerApiTests(unittest.TestCase):
         self.assertEqual(dash["session"]["messageCount"], 4)
         self.assertGreater(dash["session"]["averageLatencySeconds"], 0)
         self.assertEqual(len(dash["memory"]["retrievedFacts"]), 1)
+
+    def test_chat_stream_binds_client_context_from_request(self) -> None:
+        observed: list = []
+
+        def fake_stream(prompt: str):
+            observed.append(current_client_context())
+            yield LLMStreamEvent(
+                kind="done",
+                response=LLMResponse(content=f"Echo: {prompt}", thinking=None),
+            )
+
+        with mock.patch.object(server, "stream_llm", fake_stream):
+            resp = self.client.post(
+                "/api/chat/stream",
+                json={
+                    "message": "Where am I?",
+                    "clientContext": {
+                        "timezone": "Asia/Kolkata",
+                        "locale": "en-IN",
+                        "geolocation": {
+                            "status": "granted",
+                            "latitude": 26.9124,
+                            "longitude": 75.7873,
+                            "accuracyMeters": 120,
+                        },
+                    },
+                },
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(observed), 1)
+        ctx = observed[0]
+        self.assertIsNotNone(ctx)
+        self.assertEqual(ctx.timezone, "Asia/Kolkata")
+        self.assertEqual(ctx.geolocation_status, "granted")
+        self.assertAlmostEqual(ctx.latitude, 26.9124)
+        self.assertAlmostEqual(ctx.longitude, 75.7873)
 
     def test_empty_chat_message_rejected_and_clear_memory_works(self) -> None:
         bad = self.client.post("/api/chat/stream", json={"message": "   "})

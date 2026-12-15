@@ -3,6 +3,7 @@ import {
   Database,
   Globe,
   KeyRound,
+  LocateFixed,
   MoonStar,
   Palette,
   RefreshCw,
@@ -21,6 +22,11 @@ import { ModelCard } from "@/components/intelligence/ModelCard";
 import { Button } from "@/components/primitives/Button";
 import { Panel } from "@/components/primitives/Panel";
 import { cn } from "@/lib/cn";
+import {
+  getBrowserTimezone,
+  type ClientLocationState,
+  type GeolocationStatus,
+} from "@/lib/location";
 import type {
   DashboardDestination,
   DashboardSnapshot,
@@ -40,6 +46,10 @@ interface DashboardViewProps {
   memoryBusy?: boolean;
   hasStoredToken?: boolean;
   onSaveToken?: (token: string) => Promise<void>;
+  locationState?: ClientLocationState;
+  onToggleLocation?: () => void;
+  onRefreshLocation?: () => void;
+  onDisableLocation?: () => void;
 }
 
 function metricById(metrics: MetricSnapshot[], id: string) {
@@ -76,12 +86,16 @@ function ConversationDestination({
   isLoading,
   isOffline,
   conversationError,
+  locationStatus,
+  onToggleLocation,
 }: {
   snapshot: DashboardSnapshot;
   onSendMessage?: (message: string) => void;
   isLoading?: boolean;
   isOffline?: boolean;
   conversationError?: string | null;
+  locationStatus?: GeolocationStatus;
+  onToggleLocation?: () => void;
 }) {
   return (
     <div className="min-h-full">
@@ -92,6 +106,8 @@ function ConversationDestination({
         isLoading={isLoading}
         isOffline={isOffline}
         errorMessage={conversationError}
+        locationStatus={locationStatus}
+        onToggleLocation={onToggleLocation}
       />
     </div>
   );
@@ -438,14 +454,34 @@ function SettingsDestination({
   onRefreshDashboard,
   hasStoredToken = false,
   onSaveToken,
+  locationState = { status: "not_shared" },
+  onRefreshLocation,
+  onDisableLocation,
 }: {
   snapshot: DashboardSnapshot;
   onRefreshDashboard?: () => Promise<void>;
   hasStoredToken?: boolean;
   onSaveToken?: (token: string) => Promise<void>;
+  locationState?: ClientLocationState;
+  onRefreshLocation?: () => void;
+  onDisableLocation?: () => void;
 }) {
   const [tokenInput, setTokenInput] = useState("");
   const [savingToken, setSavingToken] = useState(false);
+  const browserTimezone = getBrowserTimezone();
+
+  const locationStatusLabel =
+    locationState.status === "granted" &&
+    typeof locationState.latitude === "number" &&
+    typeof locationState.longitude === "number"
+      ? `Shared (${locationState.latitude.toFixed(2)}, ${locationState.longitude.toFixed(2)})`
+      : locationState.status === "requesting"
+        ? "Requesting..."
+        : locationState.status === "denied"
+          ? "Blocked in browser"
+          : locationState.status === "unavailable" || locationState.status === "error"
+            ? "Unavailable"
+            : "Not shared";
 
   const settings = snapshot.settings;
   const dataSourceLabel = settings
@@ -544,6 +580,55 @@ function SettingsDestination({
         />
       </Panel>
 
+      <Panel
+        title="Location & Timezone"
+        description="Client-side context sent with each turn so RUA stays accurate regardless of where the host server runs."
+        className="mt-4"
+      >
+        <SettingRow
+          icon={LocateFixed}
+          label="Browser geolocation"
+          value={locationStatusLabel}
+          tone={
+            locationState.status === "granted"
+              ? "success"
+              : locationState.status === "denied"
+                ? "warning"
+                : "default"
+          }
+          description={
+            locationState.errorMessage ??
+            `Timezone sent automatically: ${browserTimezone ?? "Unavailable"}. Precise browser coordinates are reverse-geocoded to your city only when you share location.`
+          }
+        />
+        {onRefreshLocation ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={locationState.status === "requesting"}
+              onClick={onRefreshLocation}
+            >
+              <LocateFixed className="h-4 w-4" aria-hidden="true" />
+              {locationState.status === "granted"
+                ? "Refresh location"
+                : locationState.status === "requesting"
+                  ? "Requesting..."
+                  : "Share precise location"}
+            </Button>
+            {locationState.status === "granted" && onDisableLocation ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onDisableLocation}
+              >
+                Disable sharing
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </Panel>
+
       {onSaveToken ? (
         <Panel
           title="Owner Access Token"
@@ -611,6 +696,10 @@ export function DashboardView({
   memoryBusy,
   hasStoredToken,
   onSaveToken,
+  locationState,
+  onToggleLocation,
+  onRefreshLocation,
+  onDisableLocation,
 }: DashboardViewProps) {
   switch (destination) {
     case "memory":
@@ -631,6 +720,9 @@ export function DashboardView({
           onRefreshDashboard={onRefreshDashboard}
           hasStoredToken={hasStoredToken}
           onSaveToken={onSaveToken}
+          locationState={locationState}
+          onRefreshLocation={onRefreshLocation}
+          onDisableLocation={onDisableLocation}
         />
       );
     case "conversation":
@@ -642,6 +734,8 @@ export function DashboardView({
           isLoading={isLoading}
           isOffline={isOffline}
           conversationError={conversationError}
+          locationStatus={locationState?.status}
+          onToggleLocation={onToggleLocation}
         />
       );
   }
