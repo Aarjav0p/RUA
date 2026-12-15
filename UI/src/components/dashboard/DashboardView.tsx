@@ -506,8 +506,8 @@ function SettingsDestination({
         <SettingRow
           icon={Palette}
           label="Theme"
-          value="Orbital Ops"
-          description="The visual system uses the approved Flight Director command-console language."
+          value="Focused Chat"
+          description="The visual system uses the approved minimal conversation language."
         />
         <SettingRow
           icon={MoonStar}

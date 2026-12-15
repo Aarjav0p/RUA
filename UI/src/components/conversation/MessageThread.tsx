@@ -115,7 +115,7 @@ export function MessageThread({
       >
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <SignalCore state="thinking" size="sm" />
-          <span>Synchronizing Postgres memory and session history…</span>
+          <span>Restoring your conversation…</span>
         </div>
       </div>
     );
@@ -123,41 +123,48 @@ export function MessageThread({
 
   if (messages.length === 0) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col items-start px-4 py-12 sm:px-6 sm:py-16">
-        <div className="mb-4 flex items-center gap-3">
-          <SignalCore state={assistantState} size="md" />
+      <motion.div
+        className="mx-auto flex w-full max-w-3xl flex-col items-start px-4 py-14 sm:px-6 sm:py-20"
+        initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reducedMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <div className="mb-5 flex items-center gap-4">
+          <span className="signal-bloom relative grid h-12 w-12 place-items-center">
+            <SignalCore state={assistantState} size="md" />
+          </span>
           <div>
-            <p className="text-base font-semibold tracking-[-0.02em] text-foreground">
+            <p className="text-lg font-semibold tracking-[-0.02em] text-foreground">
               Standing by, sir.
             </p>
-            <p className="text-xs text-muted-foreground">
-              Persistent pgvector memory and live web search are ready.
+            <p className="mt-1 max-w-md text-sm leading-6 text-muted-foreground">
+              Your memory and web tools are ready.
             </p>
           </div>
         </div>
         {onQuickPrompt ? (
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             {STARTER_PROMPTS.map((prompt) => (
               <button
                 key={prompt}
                 type="button"
                 onClick={() => onQuickPrompt(prompt)}
-                className="min-h-11 rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2 text-left text-xs font-medium text-foreground/90 transition-colors hover:border-primary/45 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-soft"
+                className="min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-left text-xs font-medium text-foreground/90 transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-soft"
               >
                 {prompt}
               </button>
             ))}
           </div>
         ) : null}
-      </div>
+      </motion.div>
     );
   }
 
   return (
     <ol
       role="feed"
-      aria-label="Operational flight feed"
-      className="mx-auto flex w-full max-w-3xl list-none flex-col px-4 py-7 sm:px-6 sm:py-9"
+      aria-label="Conversation"
+      className="mx-auto flex w-full max-w-3xl list-none flex-col px-4 py-8 sm:px-6 sm:py-12"
     >
       {messages.map((message, index) => {
         const assistant = message.role === "assistant";
@@ -182,43 +189,30 @@ export function MessageThread({
           <motion.li
             key={message.id}
             data-role={message.role}
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.22, ease: "easeOut" }}
+            transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
-              "group relative border-l pb-8 pl-5 last:pb-2",
-              assistant ? "border-border" : "ml-auto w-[min(88%,42rem)] border-primary/30",
+              "group relative pb-9 last:pb-2",
+              assistant ? "pl-0" : "ml-auto w-[min(88%,42rem)]",
             )}
           >
-            <span
-              className={cn(
-                "absolute -left-[4px] top-1 h-2 w-2 rounded-full",
-                assistant ? "bg-primary" : "bg-muted-foreground",
-              )}
-              aria-hidden="true"
-            />
             <div
               className={cn(
-                "mb-2 flex items-center gap-2",
+                "mb-2.5 flex items-center gap-2",
                 assistant ? "justify-start" : "justify-end",
               )}
             >
               {assistant ? (
                 <>
                   <SignalCore state={signalState} size="sm" />
-                  <span className="font-mono text-[10px] font-semibold tracking-[0.14em] text-primary-soft">
+                  <span className="text-xs font-semibold text-primary-soft">
                     RUA
-                  </span>
-                  <span className="font-mono text-[9px] tracking-[0.12em] text-subtle">
-                    RESPONSE
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="font-mono text-[9px] tracking-[0.12em] text-subtle">
-                    COMMAND
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold tracking-[0.14em] text-muted-foreground">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     YOU
                   </span>
                 </>
@@ -228,10 +222,10 @@ export function MessageThread({
               className={cn(
                 "text-[15px] leading-7 [overflow-wrap:anywhere]",
                 message.isError
-                  ? "rounded-[var(--radius-control)] border border-danger/35 bg-danger/10 px-4 py-3 text-danger"
+                  ? "rounded-[var(--radius-card)] border border-danger/35 bg-danger/10 px-4 py-3 text-danger"
                   : assistant
                     ? "max-w-[72ch] text-foreground/90"
-                    : "rounded-[var(--radius-control)] border border-primary/25 bg-surface px-4 py-3 text-foreground/90",
+                    : "rounded-[var(--radius-card)] bg-surface px-4 py-3 text-foreground/90",
               )}
             >
               {waitingFirstToken ? (
@@ -253,7 +247,7 @@ export function MessageThread({
               />
             ) : null}
             {displayTimestamp ? (
-              <time className="mt-2 block font-mono text-[10px] tabular-nums text-subtle">
+              <time className="mt-2 block text-[11px] tabular-nums text-subtle">
                 {displayTimestamp}
               </time>
             ) : null}

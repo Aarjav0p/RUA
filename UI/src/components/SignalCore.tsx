@@ -22,7 +22,7 @@ export function SignalCore({
   return (
     <span
       className={cn(
-        "signal-core relative inline-grid place-items-center",
+        "signal-core relative inline-grid place-items-center transition-[color,filter] duration-300",
         state === "idle" && "text-primary",
         state === "thinking" && "text-amber",
         state === "replying" && "text-attention",

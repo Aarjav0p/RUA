@@ -358,8 +358,6 @@ export function App() {
   return (
     <AppShell
       assistantState={assistantState}
-      uptimeHours={liveSnapshot.session.uptimeHours}
-      uptimeSeconds={liveSnapshot.session.uptimeSeconds}
       destination={destination}
       onDestinationChange={setDestination}
       conversation={

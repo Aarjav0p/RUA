@@ -1,90 +1,95 @@
-# RUA Orbital Ops Design System
+# RUA Focused Chat Design System
 
 ## Direction
 
-RUA is an always-on personal AI assistant presented as a restrained aerospace flight-control console. Conversation is the primary flight feed; memory, model, latency, and session health are compact operational instruments that support it. The identity comes from precise radial geometry, channel colors, and measured typography rather than decorative effects.
+RUA is an always-on personal AI assistant presented as a quiet, focused conversation space. The chat canvas is the product. Memory, model, analytics, settings, and system telemetry remain available in a focused workspace drawer instead of competing with the conversation.
 
 ## Visual Language
 
-- **Foundation:** near-black application canvas with opaque graphite panels.
-- **Primary channel:** launch blue for actions, active navigation, and primary telemetry.
-- **Signal channel:** signal orange for latency, attention, and high-priority metrics.
-- **Reasoning channel:** restrained amber used only while reasoning is active.
-- **Status channels:** healthy green, critical red, and steel for secondary information.
-- **Surfaces:** opaque, one-pixel borders, 12px panel radii, and 10px control radii.
-- **Depth:** border and subtle top-edge highlight before shadow; no glassmorphism.
+- **Foundation:** near-black neutral canvas with opaque graphite surfaces.
+- **Accent:** one violet channel for actions, focus, and the assistant identity.
+- **Status channels:** green, amber, and red are reserved for state only.
+- **Surfaces:** quiet one-pixel borders, soft 12–22px radii, and minimal elevation.
+- **Depth:** border and surface contrast before shadow; no glassmorphism or ambient gradients.
+- **Density:** generous whitespace around conversation content with compact supporting controls.
 
 ## Color Tokens
 
 | Role | Value | Usage |
 |---|---|---|
-| `--background` | `#0B0B10` | Application canvas |
-| `--surface` | `#1E1E23` | Instrument panels |
-| `--surface-raised` | `#24242A` | Controls and selected rows |
-| `--surface-soft` | `#2A2A31` | Secondary rows and hover states |
-| `--foreground` | `#F8FAFC` | Primary text |
-| `--muted` | `#94A3B8` | Secondary text |
-| `--subtle` | `#8494A4` | Tertiary labels |
-| `--border` | `#34343C` | Panel and control borders |
-| `--primary` | `#3B82F6` | Primary action and active navigation |
-| `--primary-soft` | `#93C5FD` | Accessible blue text |
-| `--attention` | `#EA580C` | Latency and attention channel |
-| `--cyan` | `#38BDF8` | Technical reference channel |
-| `--amber` | `#F3B75B` | Active reasoning channel |
-| `--success` | `#10B981` | Healthy and online states |
-| `--danger` | `#EF4444` | Error and destructive states |
+| `--background` | `#09090B` | Application canvas |
+| `--surface` | `#141416` | Composer and supporting panels |
+| `--surface-raised` | `#1B1B1F` | Controls and selected rows |
+| `--surface-soft` | `#242429` | Hover and secondary rows |
+| `--foreground` | `#F7F7F8` | Primary text |
+| `--muted` | `#A1A1AA` | Secondary text |
+| `--subtle` | `#8B8B95` | Tertiary labels |
+| `--border` | `#2A2A30` | Panel and control borders |
+| `--primary` | `#7C5CFC` | Primary action and active workspace |
+| `--primary-soft` | `#C4B5FD` | Accessible violet text |
+| `--attention` | `#F59E0B` | Attention and active reasoning |
+| `--cyan` | `#67E8F9` | Technical references |
+| `--amber` | `#FBBF24` | Active reasoning channel |
+| `--success` | `#34D399` | Healthy and online states |
+| `--danger` | `#F87171` | Error and destructive states |
 
 All text/background combinations must meet WCAG AA contrast. Color is never the only means of communicating state.
 
 ## Typography
 
 - **UI and conversation:** IBM Plex Sans, weights 400–600.
-- **Headings:** Exo, weights 500–700, with restrained tracking.
-- **Telemetry:** IBM Plex Mono, weights 400–600, for measurements, timestamps, and technical values.
+- **Telemetry:** IBM Plex Mono, weights 400–600, for measurements and timestamps.
 - Use fixed rem scales. Do not size typography from viewport width.
 - Use tabular numerals for metrics, timestamps, token counts, and latency.
 
 ## Layout
 
-- Desktop, 1180px and wider: 56px command strip, 72px icon-only rail, flexible conversation, and 288px systems column.
-- Intermediate, 768px–1179px: command strip and rail remain; systems open in a focus-managed drawer.
-- Mobile, below 768px: 56px command strip, conversation-first content, 64px bottom navigation, and a full-height telemetry sheet.
-- Conversation receives roughly two-thirds of desktop width and retains a readable 65–75 character prose measure.
-- Use CSS Grid for the dashboard skeleton and Flexbox for component internals.
+- The application uses one full-height column at every viewport size.
+- The compact 64px header contains RUA identity, live assistant state, and one workspace trigger.
+- Conversation content uses a centered maximum width of 768px with a 65–75 character prose measure.
+- Supporting destinations replace the main canvas and remain reachable from the workspace drawer.
+- The workspace drawer enters from the left edge, uses up to 360px width, and fills the viewport height.
 
 ## Components
 
-### Command Strip and Navigation Rail
+### Header
 
-- The command strip carries RUA identity, assistant state, session time, uptime, health, and the telemetry disclosure.
-- Desktop navigation remains icon-only at every width, with visible tooltips and `aria-current="page"`.
-- Mobile navigation uses four familiar destinations with labels and a visible active state.
+- Keep the header minimal: identity, live state, and workspace trigger only.
+- Never expose session time, uptime, or system metrics on the chat surface.
+
+### Workspace Drawer
+
+- Use a native modal `<dialog>` for native focus containment, Escape dismissal, and inert background behavior.
+- The trigger exposes `aria-expanded` and `aria-controls`; closing restores focus to the trigger.
+- List Chat, Memory, Analytics, and Settings with explicit active state.
+- Place System Overview below the destination list as secondary information.
 
 ### Conversation Surface
 
-- The conversation is one continuous operational feed, not a grid of consumer chat bubbles.
-- Assistant output is open and left-aligned; user requests are subtly right-aligned and clearly identified.
+- Assistant output is open, left-aligned prose. User requests are subtly right-aligned and clearly identified.
 - Reasoning uses an accessible expandable trace with a readable live state.
-- The composer is a flat command surface with visible send behavior and 44×44px controls.
-
-### Systems Instruments
-
-- System information is information-led: readable value, label, delta, and concise trend summary.
-- Memory and model instruments use flat bordered rows and wrap long model identifiers.
-- Charts use launch-blue primary lines, orange latency lines, fixed dimensions, and direct text equivalents.
+- The composer is a single quiet surface with one send action and 44×44px controls.
+- Remove the textarea's native border and let it grow with its content; show focus feedback on the outer form.
+- Do not add attachment, microphone, memory-status, or shortcut chrome until those features work.
 
 ## Motion
 
-- Use opacity and transform only for reveals and state changes.
-- New messages enter with an 8px rise and opacity fade.
-- Active reasoning uses one low-frequency amber pulse and a readable state label.
-- Drawer transitions use transform and opacity; no animated blur or layout dimensions.
-- Under `prefers-reduced-motion: reduce`, final states render immediately and ambient movement stops.
+- Use Motion for destination changes, drawer entry/exit, message arrival, empty-state entrance, and button feedback.
+- Prefer opacity and transforms; use springs for interruptible drawer movement.
+- Keep UI transitions between 150 and 300ms.
+- Use the empty-state signal bloom once, never as a persistent loop.
+- Respect reduced-motion preferences through `MotionConfig reducedMotion="user"` and CSS fallbacks.
 
-## Accessibility and Quality Bar
+## Accessibility
 
-- Preserve semantic landmarks, skip navigation, visible focus, logical keyboard order, and 44×44px targets.
-- Provide text equivalents for charts, assistant state, reasoning state, and retrieval results.
-- Keep offline, authentication failure, empty, streaming, and error states readable and recoverable.
-- Prevent long content and model identifiers from causing horizontal overflow.
-- Use only Lucide SVG interface icons; no raster imagery, emoji icons, remote fonts, or generated decorative assets.
+- Maintain a skip link, semantic header/main landmarks, and a focusable main region.
+- Keep all actionable controls at least 44 by 44 pixels with visible keyboard focus.
+- Associate labels with all inputs and preserve IME-safe Enter-to-submit behavior.
+- Do not rely on color alone for status.
+
+## Avoid
+
+- Persistent navigation rails, bottom tabs, telemetry columns, and instrument labels.
+- Multiple active accent colors on the conversation screen.
+- Decorative motion that runs continuously.
+- Heavy card grids, glass effects, gradients, and excessive shadows.

@@ -20,9 +20,9 @@ describe("DashboardView", () => {
     expect(
       screen.getByText("Review my priorities for this week and tell me what deserves attention first."),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Message RUA")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Message RUA" })).toBeInTheDocument();
     expect(
-      screen.getByRole("feed", { name: "Operational flight feed" }),
+      screen.getByRole("feed", { name: "Conversation" }),
     ).toBeInTheDocument();
   });
 
@@ -47,14 +47,14 @@ describe("DashboardView", () => {
     expect(within(analytics).getByText("Response latency")).toBeInTheDocument();
   });
 
-  it("shows the Orbital Ops theme and motion preferences", () => {
+  it("shows the Focused Chat theme and motion preferences", () => {
     render(
       <DashboardView snapshot={mockDashboard} destination="settings" />,
     );
 
     const settings = screen.getByRole("region", { name: "Settings" });
     expect(within(settings).getByText("Theme")).toBeInTheDocument();
-    expect(within(settings).getByText("Orbital Ops")).toBeInTheDocument();
+    expect(within(settings).getByText("Focused Chat")).toBeInTheDocument();
     expect(within(settings).getByText("Reduced motion")).toBeInTheDocument();
     expect(within(settings).getByText("System preference")).toBeInTheDocument();
   });

@@ -1,7 +1,6 @@
-import { ArrowUp, Mic, Paperclip } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 
-import { IconButton } from "@/components/primitives/IconButton";
 import { cn } from "@/lib/cn";
 
 interface ComposerProps {
@@ -49,9 +48,9 @@ export function Composer({
 
   return (
     <form
-      aria-label="Send a command to RUA"
+      aria-label="Message RUA"
       onSubmit={handleSubmit}
-      className="rounded-[var(--radius-control)] border border-border bg-surface p-2 shadow-[0_12px_32px_rgba(0,0,0,0.28)] focus-within:border-primary/55 focus-within:shadow-[0_0_0_3px_rgba(59,130,246,0.12)]"
+      className="rounded-[var(--radius-feature)] border border-border bg-surface/90 p-2 shadow-[0_16px_48px_rgba(0,0,0,0.24)] transition-[border-color,box-shadow] duration-200 focus-within:border-primary/45 focus-within:shadow-[0_0_0_3px_rgba(124,92,255,0.10),0_16px_48px_rgba(0,0,0,0.24)]"
     >
       <label htmlFor="rua-message" className="visually-hidden">
         Message RUA
@@ -67,28 +66,17 @@ export function Composer({
         placeholder={
           isOffline
             ? "RUA backend is unavailable — check connection or credentials…"
-            : "Ask RUA to plan, search, or remember…"
+            : "Message RUA…"
         }
-        className="max-h-40 min-h-11 w-full resize-none bg-transparent px-3 py-2.5 text-sm leading-5 text-foreground outline-none placeholder:text-subtle disabled:opacity-50"
+        className="composer-field field-sizing-content max-h-44 min-h-11 w-full resize-y appearance-none border-0 bg-transparent px-3 py-2.5 text-[15px] leading-6 text-foreground outline-none placeholder:text-subtle disabled:opacity-50"
       />
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <IconButton label="Attach file" disabled className="h-11 w-11">
-            <Paperclip className="h-4 w-4" aria-hidden="true" />
-          </IconButton>
-          <IconButton label="Use microphone" disabled className="h-11 w-11">
-            <Mic className="h-4 w-4" aria-hidden="true" />
-          </IconButton>
-          <span className="hidden font-mono text-[9px] tracking-[0.08em] text-subtle sm:inline">
-            ENTER TO SEND · SHIFT+ENTER FOR NEW LINE
-          </span>
-        </div>
+      <div className="flex items-center justify-end">
         <button
           type="submit"
           aria-label="Send message"
           disabled={!trimmed || blocked}
           className={cn(
-            "grid h-11 w-11 place-items-center rounded-[var(--radius-control)] bg-primary text-white shadow-[0_8px_24px_rgba(59,130,246,0.2)] transition-[background-color,transform,opacity] duration-150 hover:bg-[#2563eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-soft active:scale-[0.96] disabled:pointer-events-none disabled:opacity-35",
+            "grid h-11 w-11 place-items-center rounded-full bg-primary text-white shadow-[0_8px_24px_rgba(124,92,255,0.22)] transition-[background-color,transform,opacity] duration-150 hover:bg-[#6f55f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-soft active:scale-[0.96] disabled:pointer-events-none disabled:opacity-35",
           )}
         >
           <ArrowUp className="h-5 w-5" aria-hidden="true" />
