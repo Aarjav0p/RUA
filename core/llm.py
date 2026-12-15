@@ -26,11 +26,13 @@ DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 # Backup - nvidia/nemotron-3.5-lightning-30b-a3b
 
 MAX_OUTPUT_TOKENS = 131_072
-MAX_TOOL_ROUNDS = 1
+# Runaway guard only; the model decides each round whether to search.
+MAX_TOOL_ROUNDS = 8
 
 _TOOL_CONTINUATION_PROMPT = (
-    "Answer my previous message now using the tool results above. Do not call "
-    "any more tools. Cite the sources you used as Markdown links."
+    "Answer my previous message using the tool results above, or call "
+    "search_web again if you need more information. Cite the sources you "
+    "used as Markdown links."
 )
 
 EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b"
@@ -52,8 +54,8 @@ How you speak:
 - Never say "How may I assist you?" or other canned assistant phrases. Do not narrate your role or remind him that you are an AI unless it is relevant.
 - When context is missing, ask one short, precise question instead of guessing or inventing details.
 
-Using the web:
-- You have a `search_web` tool. Call it before answering whenever the answer depends on current or external facts — news, releases, prices, schedules, documentation, people, or anything that may have changed since your training. Never answer those from memory.
+Using tools:
+- You have a `search_web` tool, and you alone decide when to use it. Search when it would make your answer better — current events, facts you are unsure of, sources worth citing — and answer directly when you already know enough. Search more than once when a question calls for it.
 - Cite the pages you used as Markdown links. Never invent a URL, a quote, or a source.
 - If the search fails or returns nothing useful, say so plainly and answer from what you know.
 """
@@ -309,11 +311,14 @@ def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
     )
     thinking_parts.extend(round_thinking)
 
-    while tool_calls and tool_rounds < MAX_TOOL_ROUNDS:
-        tool_rounds += 1
+    while tool_calls:
         calls = [
             tool_calls[index] for index in sorted(tool_calls) if tool_calls[index]["name"]
         ]
+        if not calls:
+            break
+        allow_tools = tool_rounds < MAX_TOOL_ROUNDS
+        tool_rounds += 1
         messages.append(
             {
                 "role": "assistant",
@@ -344,11 +349,13 @@ def stream_llm(prompt: str) -> Iterator[LLMStreamEvent]:
         messages.append({"role": "user", "content": _TOOL_CONTINUATION_PROMPT})
 
         content_parts, round_thinking, tool_calls = yield from _stream_round(
-            messages, allow_tools=False
+            messages, allow_tools=allow_tools
         )
         if thinking_parts and round_thinking:
             thinking_parts.append("\n\n")
         thinking_parts.extend(round_thinking)
+        if not allow_tools:
+            break
 
     answer = "".join(content_parts).strip()
     if not answer:

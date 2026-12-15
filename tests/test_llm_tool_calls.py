@@ -104,7 +104,7 @@ class StreamToolCallTests(unittest.TestCase):
         first, second = completions.requests
         self.assertEqual(first["tools"][0]["function"]["name"], "search_web")
         self.assertEqual(first["tool_choice"], "auto")
-        self.assertNotIn("tools", second)
+        self.assertEqual(second["tools"][0]["function"]["name"], "search_web")
 
         run_search.assert_called_once_with({"query": "ai agents"})
 
@@ -118,12 +118,29 @@ class StreamToolCallTests(unittest.TestCase):
         self.assertEqual(tool_message["tool_call_id"], "call_1")
         self.assertIn("https://a.test", tool_message["content"])
         self.assertEqual(nudge["role"], "user")
-        self.assertIn("Do not call any more tools", nudge["content"])
+        self.assertIn("call search_web again", nudge["content"])
 
         done = events[-1]
         self.assertEqual(done.kind, "done")
         self.assertEqual(done.response.content, "Fresh answer.")
         self.assertEqual(self.memory.assistant_messages, [("Fresh answer.", None)])
+
+    def test_model_may_search_more_than_once(self) -> None:
+        completions = FakeCompletions(
+            [
+                [chunk(tool_calls=[tool_call(arguments='{"query": "first"}')])],
+                [chunk(tool_calls=[tool_call(call_id="call_2", arguments='{"query": "second"}')])],
+                [chunk(content="Two searches later.")],
+            ]
+        )
+
+        with mock.patch.object(llm, "run_search_tool", return_value="{}") as run_search:
+            events = self.run_stream(completions)
+
+        self.assertEqual(run_search.call_count, 2)
+        self.assertEqual(len(completions.requests), 3)
+        self.assertTrue(all("tools" in request for request in completions.requests))
+        self.assertEqual(events[-1].response.content, "Two searches later.")
 
     def test_thinking_and_content_are_streamed_across_rounds(self) -> None:
         completions = FakeCompletions(

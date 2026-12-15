@@ -72,11 +72,11 @@ WEB_SEARCH_TOOL: dict[str, Any] = {
     "function": {
         "name": "search_web",
         "description": (
-            "Search the live web for current information. Use this before answering "
-            "whenever the answer depends on facts you cannot verify from memory: "
-            "news, releases, prices, schedules, documentation, people, or anything "
-            "that may have changed recently. Returns ranked results with titles, "
-            "URLs, snippets, and optionally each page's Markdown."
+            "Search the live web for current information. Use it whenever you judge "
+            "that a search would improve your answer: news, releases, prices, "
+            "schedules, documentation, people, or anything that may have changed "
+            "recently. Returns ranked results with titles, URLs, snippets, and "
+            "optionally each page's Markdown."
         ),
         "parameters": {
             "type": "object",
